@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
@@ -31,6 +34,23 @@ public class ReglagesActivity extends Activity {
         l.addView(Ui.bouton(this, "Régler les notifications", false, v ->
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.large(this, 12));
+
+        l.addView(Ui.gras(this, "Taille des articles", 19, R.color.texte), Ui.large(this, 28));
+        RadioGroup tailles = new RadioGroup(this);
+        tailles.setOrientation(LinearLayout.HORIZONTAL);
+        for (boolean reduite : new boolean[] {false, true}) {
+            RadioButton r = new RadioButton(this);
+            r.setId(View.generateViewId());
+            r.setText(reduite ? "Réduite" : "Normale");
+            r.setTextSize(16);
+            r.setTypeface(getResources().getFont(R.font.texte));
+            r.setMinHeight(Ui.dp(this, 48));
+            tailles.addView(r, new RadioGroup.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            r.setChecked(depot.tailleReduite() == reduite);
+            r.setOnClickListener(v -> depot.choisirTaille(reduite));
+        }
+        l.addView(tailles, Ui.large(this, 4));
+        l.addView(Ui.texte(this, "En taille réduite, touchez un article pour voir ses détails.", 16, R.color.second));
 
         l.addView(Ui.gras(this, "Passer ma liste sur un autre appareil", 19, R.color.texte), Ui.large(this, 28));
         l.addView(Ui.texte(this, "Votre liste reste sur ce téléphone. Envoyez ce code vers l'autre appareil, puis collez-le dans les Réglages du site ou de l'application.",

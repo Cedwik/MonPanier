@@ -7,18 +7,21 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
 import android.widget.ListView;
+import android.widget.RadioButton;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -32,6 +35,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowAlertDialog;
 
 /** Ouvre chaque écran avec de vraies vues. Avec -Dcaptures=dossier, enregistre aussi des images. */
 @RunWith(RobolectricTestRunner.class)
@@ -103,10 +107,31 @@ public class EcransTest {
         montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-sombre");
     }
 
+    @Test public void tailleReduite() throws Exception {
+        Activity reglages = Robolectric.buildActivity(ReglagesActivity.class).setup().get();
+        trouver(reglages.getWindow().getDecorView(), RadioButton.class, "Réduite").performClick();
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        View v = a.getWindow().getDecorView();
+        String t = montrer(a, "liste-reduite");
+        assertTrue(t, t.contains("Café moulu") && t.contains("Lessive") && t.contains("à vérifier"));
+        assertNull(trouver(v, TextView.class, "Retirer"));
+        ((View) trouver(v, TextView.class, "Café moulu").getParent().getParent()).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertNotNull(trouver(v, TextView.class, "Retirer"));
+        montrer(a, "liste-reduite-ouverte");
+    }
+
     @Test public void retirerPuisAnnuler() {
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         View v = a.getWindow().getDecorView();
         trouver(v, TextView.class, "Retirer").performClick();
+        AlertDialog question = ShadowAlertDialog.getLatestAlertDialog();
+        question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(3, depot.attentes().size());
+        trouver(v, TextView.class, "Retirer").performClick();
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(2, depot.attentes().size());
         trouver(v, TextView.class, "Annuler").performClick();
         assertEquals(List.of("c", "a", "b"), depot.attentes().stream().map(Attente::id).toList());

@@ -24,6 +24,14 @@ final class Depot {
         prefs = c.getApplicationContext().getSharedPreferences("monpanier", Context.MODE_PRIVATE);
     }
 
+    boolean tailleReduite() {
+        return prefs.getBoolean("taille_reduite", false);
+    }
+
+    void choisirTaille(boolean reduite) {
+        prefs.edit().putBoolean("taille_reduite", reduite).apply();
+    }
+
     List<Attente> attentes() {
         List<Attente> r = new ArrayList<>();
         try {

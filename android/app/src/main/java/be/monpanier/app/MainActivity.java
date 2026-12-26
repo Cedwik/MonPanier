@@ -2,9 +2,13 @@ package be.monpanier.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -21,7 +25,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Le rayon : chaque produit attendu est une étiquette, jaune quand la promo est là. */
 public class MainActivity extends Activity {
@@ -31,10 +37,12 @@ public class MainActivity extends Activity {
     private Depot depot;
     private List<Attente> attentes = new ArrayList<>();
     private final Etiquettes etiquettes = new Etiquettes();
+    private ListView liste;
     private TextView etat;
     private Button verifier;
     private LinearLayout retire;
     private boolean enCours;
+    private final Set<String> ouverts = new HashSet<>(); // articles dépliés en taille réduite
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -55,10 +63,9 @@ public class MainActivity extends Activity {
         ligneEtat.addView(verifier);
         racine.addView(ligneEtat, Ui.large(this, 12));
 
-        ListView liste = new ListView(this);
+        liste = new ListView(this);
         liste.setDivider(null);
         liste.setVerticalScrollBarEnabled(false);
-        liste.setDividerHeight(Ui.dp(this, 14));
         liste.setSelector(android.R.color.transparent);
         liste.setAdapter(etiquettes);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
@@ -88,6 +95,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        liste.setDividerHeight(Ui.dp(this, depot.tailleReduite() ? 6 : 14));
         dessiner();
         ControleService.programmer(this);
         List<Attente> aLire = new ArrayList<>();
@@ -141,13 +149,21 @@ public class MainActivity extends Activity {
         etiquettes.notifyDataSetChanged();
     }
 
+    private void demanderRetrait(Attente a) {
+        new AlertDialog.Builder(this)
+                .setMessage("Retirer « " + a.produit() + " » de la liste ?")
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Retirer", (d, n) -> retirer(a))
+                .show();
+    }
+
     private void retirer(Attente a) {
-        List<Attente> liste = depot.attentes();
+        List<Attente> gardees = depot.attentes();
         int place = 0;
-        while (place < liste.size() && !liste.get(place).id().equals(a.id())) place++;
-        if (place == liste.size()) return;
-        liste.remove(place);
-        depot.enregistrer(liste);
+        while (place < gardees.size() && !gardees.get(place).id().equals(a.id())) place++;
+        if (place == gardees.size()) return;
+        gardees.remove(place);
+        depot.enregistrer(gardees);
         ControleService.programmer(this);
         dessiner();
 
@@ -182,6 +198,59 @@ public class MainActivity extends Activity {
     private View etiquette(Attente a, boolean paire) {
         LinearLayout bloc = Ui.colonne(this);
         bloc.setBackgroundColor(getColor(paire ? R.color.surface_paire : R.color.surface));
+        boolean reduite = depot.tailleReduite();
+        if (reduite) bloc.addView(resume(a));
+        if (!reduite || ouverts.contains(a.id())) bloc.addView(details(a));
+        View rail = new View(this);
+        rail.setBackgroundColor(getColor(R.color.rail));
+        bloc.addView(rail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(this, reduite ? 4 : 7)));
+        return bloc;
+    }
+
+    /** Ligne unique de la taille réduite ; le détail s'ouvre au toucher. */
+    private View resume(Attente a) {
+        Depot.Resultat r = depot.resultat(a.id());
+        Promo p = r == null || r.trouvees().isEmpty() ? null : r.trouvees().get(0);
+        List<String> infos = new ArrayList<>();
+        if (p != null) {
+            infos.add(p.enseigne());
+            if (!p.condition().isEmpty()) infos.add(p.condition());
+            if (p.aVenir() && p.debut() != null) infos.add("à partir du " + Ui.date(p.debut()));
+            if (p.niveau() == Promo.Niveau.POSSIBLE) infos.add("à vérifier");
+        } else if (r != null) {
+            infos.add(r.probleme() ? "Vérification impossible" : "Pas de promo pour le moment");
+        } else if (!a.marque().isEmpty()) {
+            infos.add(a.marque());
+        }
+        LinearLayout l = Ui.ligne(this);
+        l.setMinimumHeight(Ui.dp(this, 56));
+        l.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
+        l.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.onde)), null, new ColorDrawable(0xffffffff)));
+        LinearLayout textes = Ui.colonne(this);
+        textes.addView(Ui.gras(this, a.produit(), 17, R.color.texte));
+        if (!infos.isEmpty()) textes.addView(Ui.texte(this, String.join(", ", infos), 15, R.color.second));
+        l.addView(textes, Ui.place(this, 0, 1, 0));
+        if (p != null) {
+            boolean sur = p.niveau() == Promo.Niveau.EXACT;
+            TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), 25);
+            if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
+            prix.setTextColor(getColor(sur ? R.color.sur_promo : R.color.texte));
+            prix.setGravity(Gravity.CENTER);
+            prix.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+            prix.setBackground(fondPromo(sur, 8));
+            LinearLayout.LayoutParams pp = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
+            pp.setMarginStart(Ui.dp(this, 12));
+            l.addView(prix, pp);
+        }
+        if (Build.VERSION.SDK_INT >= 30) l.setStateDescription(ouverts.contains(a.id()) ? "Détails affichés" : "Détails masqués");
+        l.setOnClickListener(v -> {
+            if (!ouverts.remove(a.id())) ouverts.add(a.id());
+            etiquettes.notifyDataSetChanged();
+        });
+        return l;
+    }
+
+    private View details(Attente a) {
         LinearLayout corps = Ui.colonne(this);
         int m = Ui.dp(this, 16);
         corps.setPadding(m, m, m, m);
@@ -222,19 +291,24 @@ public class MainActivity extends Activity {
         Button modifier = Ui.bouton(this, "Modifier", false, v ->
                 startActivity(new Intent(this, SaisieActivity.class).putExtra("id", a.id())));
         modifier.setContentDescription("Modifier " + a.produit());
-        Button retirer = Ui.bouton(this, "Retirer", false, v -> retirer(a));
+        Button retirer = Ui.bouton(this, "Retirer", false, v -> demanderRetrait(a));
         retirer.setContentDescription("Retirer " + a.produit());
         outils.addView(modifier);
         LinearLayout.LayoutParams ecart = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
         ecart.setMarginStart(Ui.dp(this, 8));
         outils.addView(retirer, ecart);
         corps.addView(outils, Ui.large(this, 12));
-        bloc.addView(corps);
+        return corps;
+    }
 
-        View rail = new View(this);
-        rail.setBackgroundColor(getColor(R.color.rail));
-        bloc.addView(rail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(this, 7)));
-        return bloc;
+    /** Jaune si la promo est sûre, pointillés si elle est à vérifier. */
+    private GradientDrawable fondPromo(boolean sur, int rayon) {
+        GradientDrawable fond = new GradientDrawable();
+        float r = Ui.dp(this, rayon);
+        fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
+        if (sur) fond.setColor(getColor(R.color.promo));
+        else fond.setStroke(Ui.dp(this, 2), getColor(R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
+        return fond;
     }
 
     private View promo(Promo p) {
@@ -243,12 +317,7 @@ public class MainActivity extends Activity {
         LinearLayout l = Ui.colonne(this);
         int m = Ui.dp(this, 14);
         l.setPadding(m, m, m, m);
-        GradientDrawable fond = new GradientDrawable();
-        float r = Ui.dp(this, 14);
-        fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
-        if (sur) fond.setColor(getColor(R.color.promo));
-        else fond.setStroke(Ui.dp(this, 2), getColor(R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
-        l.setBackground(fond);
+        l.setBackground(fondPromo(sur, 14));
 
         TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), sur ? 52 : 36);
         if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);

@@ -3,8 +3,9 @@ import { ENSEIGNES, exporter, importer, indexer, lireCode, marquesDe, memeAttent
 import { scanPossible, scanner } from "./scan.js";
 import { ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.2", date: "26/12/2026" };
+const VERSION = { numero: "1.3", date: "26/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
+const CLE_TAILLE = "monpanier.taille";
 const CLE_PROMOS = "monpanier.promos";
 const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
 const PEREMPTION = 24 * 3600e3; // conditions de PrijsProfeet : rien d'affiché au-delà de 24 h
@@ -19,6 +20,8 @@ const TITRE_AJOUT = $("titre-formulaire").textContent;
 
 let attentes = lire(CLE_LISTE, []);
 let promos = lire(CLE_PROMOS, {}); // id -> { quand, trouvees } ou { quand, trouvees, probleme }
+let reduite = lire(CLE_TAILLE, "normale") === "reduite";
+const ouverts = new Set(); // articles dépliés en taille réduite
 let enEdition = null;
 let ean = "";
 let enCours = false;
@@ -62,14 +65,42 @@ function dessinerPromo(p) {
       p.lien && el("a", { href: p.lien, target: "_blank", rel: "noopener" }, "Voir l'offre")));
 }
 
+/** Ligne unique de la taille réduite. */
+function dessinerResume(a) {
+  const r = resultat(a);
+  const p = r?.trouvees[0];
+  const ouvert = ouverts.has(a.id);
+  const detail = p ? [p.enseigne, p.condition, p.aVenir && p.debut && `à partir du ${date(p.debut)}`,
+    p.niveau === "possible" && "à vérifier"].filter(Boolean).join(", ")
+    : r?.probleme ? "Vérification impossible" : r ? "Pas de promo pour le moment" : a.marque;
+  return el("button", {
+    type: "button", className: "resume", ariaExpanded: String(ouvert),
+    onclick: () => {
+      if (!ouverts.delete(a.id)) ouverts.add(a.id);
+      dessiner();
+      document.querySelector(`[data-id="${a.id}"] .resume`).focus();
+    },
+  },
+  el("span", {}, el("strong", {}, a.produit), el("span", { className: "second" }, detail)),
+  p && el("span", { className: `prix-court ${p.niveau}` }, p.prix != null ? euros(p.prix) : "Promo"));
+}
+
 function dessinerAttente(a) {
+  const li = el("li", {});
+  li.dataset.id = a.id;
+  if (reduite) li.append(dessinerResume(a));
+  if (!reduite || ouverts.has(a.id)) li.append(...dessinerDetails(a));
+  return li;
+}
+
+function dessinerDetails(a) {
   const r = resultat(a);
   const details = [
     a.marque,
     a.prixMax != null && `${euros(a.prixMax)} maximum`,
     a.enseignes.length ? a.enseignes.join(", ") : "Toutes enseignes",
   ].filter(Boolean).join(", ");
-  const li = el("li", {},
+  const blocs = [
     el("div", { className: "attente" },
       el("div", {},
         el("h3", {}, a.produit),
@@ -77,21 +108,21 @@ function dessinerAttente(a) {
         r && !r.trouvees.length && !r.probleme && el("p", {}, "Pas de promo pour le moment.")),
       el("div", { className: "outils" },
         el("button", { type: "button", className: "discret", ariaLabel: `Modifier ${a.produit}`, onclick: () => modifier(a) }, "Modifier"),
-        el("button", { type: "button", className: "discret", ariaLabel: `Retirer ${a.produit}`, onclick: () => retirer(a) }, "Retirer"))));
+        el("button", { type: "button", className: "discret", ariaLabel: `Retirer ${a.produit}`, onclick: () => demanderRetrait(a) }, "Retirer")))];
   if (r?.trouvees.length) {
     const visibles = r.trouvees.slice(0, 4);
     const ul = el("ul", { className: "promos" }, ...visibles.map(dessinerPromo));
-    li.append(ul);
+    blocs.push(ul);
     const reste = r.trouvees.slice(4);
     if (reste.length) {
-      li.append(el("button", {
+      blocs.push(el("button", {
         type: "button", className: "discret reste",
         onclick: (e) => { ul.append(...reste.map(dessinerPromo)); e.target.remove(); },
       }, reste.length === 1 ? "Voir 1 autre offre" : `Voir ${reste.length} autres offres`));
     }
   }
-  if (r?.probleme) li.append(el("p", { className: "probleme" }, r.probleme));
-  return li;
+  if (r?.probleme) blocs.push(el("p", { className: "probleme" }, r.probleme));
+  return blocs;
 }
 
 function rang(a) {
@@ -100,6 +131,7 @@ function rang(a) {
 }
 
 function dessiner() {
+  $("liste").classList.toggle("reduite", reduite);
   $("liste").replaceChildren(...[...attentes].sort((a, b) => rang(a) - rang(b)).map(dessinerAttente));
   $("vide").hidden = attentes.length > 0;
   $("verifier").hidden = attentes.length === 0;
@@ -169,6 +201,14 @@ function annoncer(texte, annuler) {
   $("annonce").lastElementChild.onclick = () => { annuler(); $("annonce").hidden = true; };
   $("annonce").hidden = false;
   minuterieAnnonce = setTimeout(() => { $("annonce").hidden = true; }, 8000);
+}
+
+function demanderRetrait(a) {
+  const boite = $("confirmation");
+  $("question").textContent = `Retirer «\u00a0${a.produit}\u00a0» de la liste\u00a0?`;
+  boite.returnValue = "non"; // Échap ferme sans rien retirer
+  boite.onclose = () => { if (boite.returnValue === "oui") retirer(a); };
+  boite.showModal();
 }
 
 function retirer(a) {
@@ -284,6 +324,15 @@ $("scanner").onclick = async () => {
 $("abandonner").onclick = () => remplir(null);
 $("verifier").onclick = () => verifier(attentes);
 $("ouvrir-reglages").onclick = () => { $("retour-import").textContent = ""; $("reglages").showModal(); };
+for (const choix of $("tailles").querySelectorAll("input")) {
+  choix.checked = (choix.value === "reduite") === reduite;
+  choix.onchange = () => {
+    reduite = choix.value === "reduite";
+    ouverts.clear();
+    ecrire(CLE_TAILLE, choix.value);
+    dessiner();
+  };
+}
 $("fermer").onclick = () => $("reglages").close();
 $("copier").onclick = async () => {
   const lien = `${location.origin}${location.pathname}#liste=${exporter(attentes)}`;

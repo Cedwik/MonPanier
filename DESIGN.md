@@ -11,8 +11,10 @@ Couleurs (clair / sombre) :
 - accent #173f35 / #a9dcc8, promo #ffd21f avec texte #1b1a10 dans les deux modes, erreur #a3261b / #ffb1a6
 Polices : Sofia Sans Extra Condensed (titres et prix), Sofia Sans (texte)
 Rayons par rôle : 6 pour ce qui se touche, 0 pour les étiquettes, 14 en bas à droite pour une promo
+Tailles d'affichage : normale, ou réduite au choix dans les Réglages (une ligne par article, détail au toucher).
 Espacements : 4, 8, 12, 16, 24. Marge d'écran 20.
 Mouvement : retour au toucher seulement.
 Ton des textes : « Le rayon est vide. », « Pas de promo pour le moment. », « Votre produit n'est pas cité mot pour mot : à vérifier. »
 Interdits propres à cette appli : jaune hors promo ; présenter une promo incertaine comme sûre ; prix sans enseigne ni date quand la source les donne.
+Demandes de l'utilisateur : confirmation avant de retirer un article, en plus de « Annuler » après coup.
 Choix refusés par l'utilisateur, et pourquoi : aucun pour l'instant.

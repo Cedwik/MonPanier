@@ -80,8 +80,24 @@
   <button type="button" class="discret" id="fermer-viseur">Fermer</button>
 </dialog>
 
+<dialog id="confirmation" aria-labelledby="question">
+  <h2 id="question"></h2>
+  <form method="dialog" class="actions">
+    <button value="non" class="discret">Annuler</button>
+    <button value="oui" class="principal">Retirer</button>
+  </form>
+</dialog>
+
 <dialog id="reglages" aria-labelledby="titre-reglages">
   <h2 id="titre-reglages">Réglages</h2>
+  <fieldset id="tailles">
+    <legend>Taille des articles</legend>
+    <div class="enseignes">
+      <label><input type="radio" name="taille" value="normale">Normale</label>
+      <label><input type="radio" name="taille" value="reduite">Réduite</label>
+    </div>
+    <p>En taille réduite, touchez un article pour voir ses détails.</p>
+  </fieldset>
   <h3>Passer ma liste sur un autre appareil</h3>
   <p>Votre liste reste dans ce navigateur. Copiez ce lien, puis collez-le dans l'application ou ouvrez-le ailleurs.</p>
   <button type="button" class="principal" id="copier">Copier le lien</button>
