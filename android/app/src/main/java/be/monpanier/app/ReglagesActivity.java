@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -12,6 +13,7 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
+import java.util.Set;
 import org.json.JSONException;
 
 public class ReglagesActivity extends Activity {
@@ -34,6 +36,33 @@ public class ReglagesActivity extends Activity {
         l.addView(Ui.bouton(this, "Régler les notifications", false, v ->
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.large(this, 12));
+
+        l.addView(Ui.gras(this, "Pays", 19, R.color.texte), Ui.large(this, 28));
+        LinearLayout lignePays = Ui.ligne(this);
+        TextView erreurPays = Ui.gras(this, "Gardez au moins un pays.", 15, R.color.erreur);
+        erreurPays.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        erreurPays.setVisibility(View.GONE);
+        for (String code : new String[] {"BE", "FR"}) {
+            CheckBox c = new CheckBox(this);
+            c.setText(code.equals("FR") ? "France" : "Belgique");
+            c.setTextSize(16);
+            c.setTypeface(getResources().getFont(R.font.texte));
+            c.setMinHeight(Ui.dp(this, 48));
+            c.setChecked(depot.pays().contains(code));
+            c.setOnClickListener(v -> {
+                Set<String> choisis = depot.pays();
+                if (c.isChecked()) choisis.add(code);
+                else choisis.remove(code);
+                erreurPays.setVisibility(choisis.isEmpty() ? View.VISIBLE : View.GONE);
+                if (choisis.isEmpty()) c.setChecked(true);
+                else depot.choisirPays(choisis);
+            });
+            lignePays.addView(c, Ui.place(this, 0, 1, 0));
+        }
+        l.addView(lignePays, Ui.large(this, 4));
+        l.addView(erreurPays);
+        l.addView(Ui.texte(this, "Les promos françaises sont en bleu. Elles sont relevées en rayon par des clients et restent rares : "
+                + "pour les folders, suivez le lien vers les catalogues sous chaque produit.", 16, R.color.second));
 
         l.addView(Ui.gras(this, "Taille des articles", 19, R.color.texte), Ui.large(this, 28));
         RadioGroup tailles = new RadioGroup(this);

@@ -34,6 +34,10 @@ export const ENSEIGNES = [
   "Delhaize", "Intermarché", "Jumbo", "Lidl", "Spar",
 ];
 
+export const ENSEIGNES_FRANCE = ["Auchan", "Casino", "E.Leclerc", "Franprix", "Monoprix", "Super U"];
+
+export const PAYS = { BE: "Belgique", FR: "France" };
+
 export function normaliser(texte) {
   return String(texte ?? "")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -53,7 +57,7 @@ export function mots(texte) {
 const singulier = (m) => (m.length > 3 && m.endsWith("s") ? m.slice(0, -1) : m);
 
 function variantes(mot) {
-  return EQUIVALENTS.find((groupe) => groupe.includes(mot)) ?? [mot];
+  return EQUIVALENTS.find((groupe) => groupe.includes(mot) || groupe.includes(singulier(mot))) ?? [mot];
 }
 
 function present(mot, motsDuNom) {
@@ -66,10 +70,14 @@ function present(mot, motsDuNom) {
 
 const estNuance = (mot) => /^\d/.test(mot) || variantes(mot)[0] === "bio";
 
+// En France, le relevé porte le nom du magasin : « Carrefour City », « Centre Commercial E.Leclerc ».
+const memeEnseigne = (nom, promo) => (promo.pays === "FR"
+  ? cleEnseigne(promo.enseigne).includes(cleEnseigne(nom))
+  : cleEnseigne(promo.enseigne) === cleEnseigne(nom));
+
 /** Renvoie "exact", "possible" (à vérifier en magasin) ou null. */
 export function comparer(attente, promo) {
-  if (attente.enseignes?.length &&
-      !attente.enseignes.some((e) => cleEnseigne(e) === cleEnseigne(promo.enseigne))) return null;
+  if (attente.enseignes?.length && !attente.enseignes.some((e) => memeEnseigne(e, promo))) return null;
   if (attente.prixMax != null && promo.prix != null && promo.prix > attente.prixMax) return null;
 
   const codes = [sansZeros(attente.ean), sansZeros(promo.ean)];
@@ -156,6 +164,8 @@ export function lirePromo(brut, aujourdhui) {
     marque: brut.brand ?? "",
     ean: String(brut.ean ?? ""),
     enseigne: nomEnseigne(brut.retailer),
+    pays: "BE",
+    ville: "",
     prix,
     prixAvant: baisse ? prixAvant : null,
     reduction: reduction ? Math.round(reduction) : null,
@@ -167,6 +177,50 @@ export function lirePromo(brut, aujourdhui) {
     quantite: brut.quantity ? String(brut.quantity) : "",
     lien: /^https:\/\//.test(brut.product_url ?? "") ? brut.product_url : null,
   };
+}
+
+export const JOURS_RELEVES = 14;
+
+/** Date au format AAAA-MM-JJ, décalée de quelques jours. */
+export function decaler(jour, jours) {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + jours);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Convertit un relevé Open Prices : une promo vue en rayon en France par un client, sans date de fin connue. */
+export function lireReleve(brut) {
+  const nom = brut.product?.product_name;
+  const lieu = brut.location;
+  const prix = nombre(brut.price);
+  if (!nom || !lieu || prix == null || !brut.date || brut.currency !== "EUR") return null;
+  const prixAvant = nombre(brut.price_without_discount);
+  const baisse = prixAvant != null && prixAvant > prix;
+  const jourVu = jour(brut.date);
+  return {
+    cle: `fr-${brut.product_code}-${brut.location_id}|${decaler(jourVu, JOURS_RELEVES)}`,
+    nom,
+    marque: brut.product.brands ?? "",
+    ean: String(brut.product_code ?? ""),
+    enseigne: String(lieu.osm_brand || lieu.osm_name || "Magasin"),
+    pays: "FR",
+    ville: String(lieu.osm_address_city ?? ""),
+    prix,
+    prixAvant: baisse ? prixAvant : null,
+    reduction: baisse ? Math.round((1 - prix / prixAvant) * 100) : null,
+    debut: jourVu,
+    fin: null,
+    aVenir: false,
+    condition: { QUANTITY: "pour plusieurs achetés", LOYALTY_PROGRAM: "avec la carte du magasin" }[brut.discount_type] ?? "",
+    bio: (brut.product.labels_tags ?? []).includes("en:organic"),
+    quantite: String(brut.product.quantity ?? ""),
+    lien: null,
+  };
+}
+
+/** Recherche dans les catalogues français de Bonial : leurs adresses par marque ne se devinent pas à coup sûr. */
+export function lienCatalogues(attente) {
+  return `https://www.google.com/search?q=${encodeURIComponent(`site:bonial.fr promo ${attente.marque || attente.produit}`)}`;
 }
 
 export function nomEnseigne(cle) {
@@ -232,6 +286,10 @@ const criard = (s) => s.length > 4 && s === s.toLocaleUpperCase("fr");
 /** Nom et marque utilisables, tirés d'une fiche Open Food Facts. */
 export function lireFiche(fiche) {
   let produit = propre(propre(fiche.product_name_fr || fiche.product_name).replace(FORMATS, " ")).replace(/[\s,;:/-]+$/, "");
+  // Fiche sans nom : la catégorie la plus précise (« Huiles d'olive ») dit déjà ce que c'est.
+  if (!produit) {
+    produit = propre((fiche.categories_tags_fr ?? []).filter((c) => !/^\w\w:/.test(c)).at(-1)?.replace(FORMATS, " "));
+  }
   if (criard(produit)) produit = produit.toLocaleLowerCase("fr");
   produit = majuscule(produit);
   const marques = propre(fiche.brands).split(",").map((m) => m.trim()).filter((m) => m && !GROUPES.test(normaliser(m)));
@@ -262,7 +320,7 @@ export function importer(texte) {
     marque: String(l.marque ?? "").slice(0, 60),
     ean: lireCode(l.ean) ?? "",
     prixMax: nombre(l.prixMax),
-    enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => ENSEIGNES.includes(e)) : [],
+    enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => [...ENSEIGNES, ...ENSEIGNES_FRANCE].includes(e)) : [],
   }));
 }
 

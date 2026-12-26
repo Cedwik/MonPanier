@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.RadioButton;
@@ -27,7 +28,9 @@ import com.google.android.gms.tasks.TaskCompletionSource;
 import com.google.android.gms.tasks.Tasks;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,7 +56,7 @@ public class EcransTest {
     private final Attente lessive = new Attente("c", "Lessive", "", "", null, List.of());
 
     private static Promo promo(String cle, String nom, String enseigne, double prix, double avant, Promo.Niveau n) {
-        return new Promo(cle + "|" + FIN, nom, "", "", enseigne, prix, avant, 50, null, FIN, false, false, "500 g",
+        return new Promo(cle + "|" + FIN, nom, "", "", enseigne, "BE", "", prix, avant, 50, null, FIN, false, false, "500 g",
                 "par pièce, pour 2 achetés", null, n);
     }
 
@@ -108,6 +111,35 @@ public class EcransTest {
 
     @Test @Config(qualifiers = "+night") public void listeEnSombre() throws Exception {
         montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-sombre");
+    }
+
+    private void ajouterPromoFrancaise() {
+        Depot.Resultat r = depot.resultat("a");
+        List<Promo> promos = new ArrayList<>();
+        promos.add(new Promo("fr-1|" + FIN, "Spaghetti n°12 bio", "De Cecco", "", "Carrefour", "FR", "Lille", 1.19, 1.99, 40,
+                "2026-12-24", null, false, true, "500 g", "", null, Promo.Niveau.EXACT));
+        promos.addAll(r.trouvees());
+        depot.noter("a", new Depot.Resultat(r.quand(), promos, false));
+    }
+
+    @Test public void promoFrancaise() throws Exception {
+        ajouterPromoFrancaise();
+        depot.noter("b", new Depot.Resultat(System.currentTimeMillis(), List.of(), false));
+        String t = montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-france");
+        assertTrue(t, t.contains("Carrefour, France") && t.contains("Vu le 24 décembre à Lille"));
+        depot.choisirTaille(true);
+        montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-france-reduite");
+    }
+
+    @Test public void choisirLesPays() {
+        View v = Robolectric.buildActivity(ReglagesActivity.class).setup().get().getWindow().getDecorView();
+        trouver(v, CheckBox.class, "France").performClick();
+        assertEquals(Set.of("BE"), depot.pays());
+        assertNull(depot.resultat("a"));
+        trouver(v, CheckBox.class, "Belgique").performClick();
+        assertEquals(Set.of("BE"), depot.pays());
+        assertTrue(trouver(v, CheckBox.class, "Belgique").isChecked());
+        assertTrue(trouver(v, TextView.class, "Gardez au moins un pays.").isShown());
     }
 
     @Test public void tailleReduite() throws Exception {

@@ -1,10 +1,11 @@
 import { listeDeroulante } from "./choix.js";
-import { ENSEIGNES, exporter, importer, indexer, lireCode, marquesDe, memeAttente, mots, suggerer } from "./coeur.js";
+import { ENSEIGNES, ENSEIGNES_FRANCE, exporter, importer, indexer, lienCatalogues, lireCode, marquesDe, memeAttente, mots, PAYS, suggerer } from "./coeur.js";
 import { scanPossible, scanner } from "./scan.js";
 import { ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.3", date: "26/12/2026" };
+const VERSION = { numero: "1.5", date: "26/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
+const CLE_PAYS = "monpanier.pays";
 const CLE_TAILLE = "monpanier.taille";
 const CLE_PROMOS = "monpanier.promos";
 const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
@@ -20,6 +21,7 @@ const TITRE_AJOUT = $("titre-formulaire").textContent;
 
 let attentes = lire(CLE_LISTE, []);
 let promos = lire(CLE_PROMOS, {}); // id -> { quand, trouvees } ou { quand, trouvees, probleme }
+let pays = lire(CLE_PAYS, Object.keys(PAYS));
 let reduite = lire(CLE_TAILLE, "normale") === "reduite";
 const ouverts = new Set(); // articles dépliés en taille réduite
 let enEdition = null;
@@ -49,14 +51,14 @@ function enregistrer() {
 }
 
 function dessinerPromo(p) {
-  const quand = [p.aVenir && p.debut && `à partir du ${date(p.debut)}`, p.fin && `jusqu'au ${date(p.fin)}`]
+  const quand = p.pays === "FR" ? `vu le ${date(p.debut)}${p.ville && ` à ${p.ville}`}` : [p.aVenir && p.debut && `à partir du ${date(p.debut)}`, p.fin && `jusqu'au ${date(p.fin)}`]
     .filter(Boolean).join(", ");
   const avant = [p.prixAvant != null && `au lieu de ${euros(p.prixAvant)}`, p.reduction && `−${p.reduction} %`]
     .filter(Boolean).join(", ");
-  return el("li", { className: `promo ${p.niveau}` },
+  return el("li", { className: `promo ${p.niveau} ${p.pays}` },
     el("div", { className: "prix" }, p.prix != null ? euros(p.prix) : "Promo"),
     el("div", {},
-      el("strong", {}, p.enseigne),
+      el("strong", {}, p.pays === "FR" ? `${p.enseigne}, France` : p.enseigne),
       el("div", {}, [p.nom, p.quantite].filter(Boolean).join(", ")),
       p.condition && el("div", { className: "condition" }, `Prix ${p.condition}`),
       avant && el("div", { className: "avant" }, avant),
@@ -70,7 +72,7 @@ function dessinerResume(a) {
   const r = resultat(a);
   const p = r?.trouvees[0];
   const ouvert = ouverts.has(a.id);
-  const detail = p ? [p.enseigne, p.condition, p.aVenir && p.debut && `à partir du ${date(p.debut)}`,
+  const detail = p ? [p.enseigne, p.pays === "FR" && `${p.ville} (France)`.trim(), p.condition, p.aVenir && p.debut && `à partir du ${date(p.debut)}`,
     p.niveau === "possible" && "à vérifier"].filter(Boolean).join(", ")
     : r?.probleme ? "Vérification impossible" : r ? "Pas de promo pour le moment" : a.marque;
   return el("button", {
@@ -82,7 +84,7 @@ function dessinerResume(a) {
     },
   },
   el("span", {}, el("strong", {}, a.produit), el("span", { className: "second" }, detail)),
-  p && el("span", { className: `prix-court ${p.niveau}` }, p.prix != null ? euros(p.prix) : "Promo"));
+  p && el("span", { className: `prix-court ${p.niveau} ${p.pays}` }, p.prix != null ? euros(p.prix) : "Promo"));
 }
 
 function dessinerAttente(a) {
@@ -121,6 +123,10 @@ function dessinerDetails(a) {
       }, reste.length === 1 ? "Voir 1 autre offre" : `Voir ${reste.length} autres offres`));
     }
   }
+  if (pays.includes("FR")) {
+    blocs.push(el("p", { className: "catalogues" },
+      el("a", { href: lienCatalogues(a), target: "_blank", rel: "noopener" }, "Chercher dans les catalogues français")));
+  }
   if (r?.probleme) blocs.push(el("p", { className: "probleme" }, r.probleme));
   return blocs;
 }
@@ -149,18 +155,15 @@ async function verifier(cibles) {
   const dejaLues = new Map();
   // Une à une : la source limite le nombre de demandes par minute.
   for (const a of cibles) {
-    try {
-      promos[a.id] = { quand: Date.now(), trouvees: await promosPour(a, dejaLues) };
-    } catch {
-      const anciennes = resultat(a);
-      promos[a.id] = {
-        quand: anciennes?.quand ?? Date.now(),
-        trouvees: anciennes?.trouvees ?? [],
-        probleme: navigator.onLine
-          ? "PrijsProfeet n'a pas répondu. Touchez « Vérifier » dans quelques minutes."
-          : "Pas de connexion internet. Touchez « Vérifier » une fois reconnecté.",
-      };
-    }
+    const anciennes = resultat(a);
+    const { trouvees, complet } = await promosPour(a, pays, anciennes?.trouvees ?? [], dejaLues);
+    promos[a.id] = complet ? { quand: Date.now(), trouvees } : {
+      quand: anciennes?.quand ?? Date.now(),
+      trouvees,
+      probleme: navigator.onLine
+        ? "Une source de promotions n'a pas répondu. Touchez «\u00a0Vérifier\u00a0» dans quelques minutes."
+        : "Pas de connexion internet. Touchez «\u00a0Vérifier\u00a0» une fois reconnecté.",
+    };
   }
   enCours = false;
   enregistrer();
@@ -312,14 +315,17 @@ $("scanner").onclick = async () => {
     dire("Le catalogue n'a pas répondu. Écrivez le nom du produit, son code est gardé.");
   }
   if (ean !== code || $("produit").value) return;
-  if (fiche) {
+  if (fiche && !fiche.produit) {
+    $("marque").value = marqueProposee = fiche.marque;
+    dire("Marque trouvée, mais pas le nom. Écrivez le produit, son code est gardé.");
+  } else if (fiche) {
     $("produit").value = fiche.produit.slice(0, 80);
     $("marque").value = marqueProposee = fiche.marque.slice(0, 60);
     dire("Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
   } else if (fiche === null) {
     dire("Produit absent des catalogues. Écrivez son nom, son code est gardé.");
   }
-  $(fiche ? "valider" : "produit").focus();
+  $(fiche?.produit ? "valider" : "produit").focus();
 };
 $("abandonner").onclick = () => remplir(null);
 $("verifier").onclick = () => verifier(attentes);
@@ -355,8 +361,30 @@ $("importer").onclick = () => {
   }
 };
 
-$("enseignes").append(...ENSEIGNES.map((nom) =>
+$("enseignes").append(...[...ENSEIGNES, ...ENSEIGNES_FRANCE].map((nom) =>
   el("label", {}, el("input", { type: "checkbox", value: nom }), nom)));
+function montrerEnseignes() {
+  for (const c of $("enseignes").querySelectorAll("input")) {
+    c.parentElement.hidden = !pays.includes("FR") && ENSEIGNES_FRANCE.includes(c.value);
+  }
+}
+montrerEnseignes();
+$("choix-pays").append(...Object.entries(PAYS).map(([code, nom]) => {
+  const c = el("input", { type: "checkbox", value: code, checked: pays.includes(code) });
+  c.onchange = () => {
+    const choisis = Object.keys(PAYS).filter((p) => (p === code ? c.checked : pays.includes(p)));
+    $("erreur-pays").textContent = choisis.length ? "" : "Gardez au moins un pays.";
+    if (!choisis.length) { c.checked = true; return; }
+    pays = choisis;
+    ecrire(CLE_PAYS, pays);
+    promos = {};
+    enregistrer();
+    montrerEnseignes();
+    dessiner();
+    verifier(attentes);
+  };
+  return el("label", {}, c, nom);
+}));
 $("version").textContent = `Version ${VERSION.numero} du ${VERSION.date}`;
 dessiner();
 

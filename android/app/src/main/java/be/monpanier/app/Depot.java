@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -22,6 +23,18 @@ final class Depot {
 
     Depot(Context c) {
         prefs = c.getApplicationContext().getSharedPreferences("monpanier", Context.MODE_PRIVATE);
+    }
+
+    /** Pays où chercher : « BE », « FR » ou les deux. */
+    Set<String> pays() {
+        return new TreeSet<>(prefs.getStringSet("pays", Set.of("BE", "FR")));
+    }
+
+    /** Les résultats notés pour l'ancien choix sont oubliés : tout sera vérifié à nouveau. */
+    void choisirPays(Set<String> pays) {
+        SharedPreferences.Editor e = prefs.edit().putStringSet("pays", pays);
+        for (String cle : prefs.getAll().keySet()) if (cle.startsWith("resultat.")) e.remove(cle);
+        e.apply();
     }
 
     boolean tailleReduite() {
@@ -128,7 +141,7 @@ final class Depot {
 
     private static JSONObject ecrire(Promo p) throws JSONException {
         return new JSONObject().put("cle", p.cle()).put("nom", p.nom()).put("marque", p.marque()).put("ean", p.ean())
-                .put("enseigne", p.enseigne()).put("prix", p.prix()).put("prixAvant", p.prixAvant())
+                .put("enseigne", p.enseigne()).put("pays", p.pays()).put("ville", p.ville()).put("prix", p.prix()).put("prixAvant", p.prixAvant())
                 .put("reduction", p.reduction()).put("debut", p.debut()).put("fin", p.fin())
                 .put("aVenir", p.aVenir()).put("bio", p.bio()).put("quantite", p.quantite())
                 .put("condition", p.condition()).put("lien", p.lien()).put("niveau", p.niveau().name());
@@ -136,7 +149,7 @@ final class Depot {
 
     private static Promo lire(JSONObject o) throws JSONException {
         return new Promo(o.getString("cle"), o.getString("nom"), o.getString("marque"), o.optString("ean"),
-                o.getString("enseigne"),
+                o.getString("enseigne"), o.optString("pays", "BE"), o.optString("ville"),
                 o.has("prix") ? o.getDouble("prix") : null, o.has("prixAvant") ? o.getDouble("prixAvant") : null,
                 o.has("reduction") ? o.getInt("reduction") : null, o.optString("debut", null),
                 o.optString("fin", null), o.getBoolean("aVenir"), o.getBoolean("bio"), o.getString("quantite"),

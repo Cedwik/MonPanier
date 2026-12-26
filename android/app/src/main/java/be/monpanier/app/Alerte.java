@@ -30,13 +30,13 @@ final class Alerte {
         creerCanal(c);
         Promo p = promos.get(0);
         boolean sur = p.niveau() == Promo.Niveau.EXACT;
-        String titre = sur ? a.produit() + " en promo chez " + p.enseigne()
-                : a.produit() + " : promo à vérifier chez " + p.enseigne();
+        String titre = sur ? a.produit() + " en promo chez " + Ui.magasin(p)
+                : a.produit() + " : promo à vérifier chez " + Ui.magasin(p);
         List<String> lignes = new ArrayList<>();
         for (Promo x : promos.subList(0, Math.min(4, promos.size()))) {
-            lignes.add(x.enseigne() + " : " + x.nom() + ", " + Ui.resume(x));
+            lignes.add(Ui.magasin(x) + " : " + x.nom() + ", " + Ui.resume(x));
         }
-        lignes.add("Source : PrijsProfeet");
+        lignes.add("Sources : PrijsProfeet, Open Prices");
         Notification n = new Notification.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.notif)
                 .setColor(c.getColor(R.color.accent))

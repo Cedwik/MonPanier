@@ -33,6 +33,7 @@ public class CoeurTest {
         for (JSONObject c : cas("comparer")) {
             JSONObject p = c.getJSONObject("promo");
             Promo promo = new Promo("x", p.getString("nom"), p.optString("marque"), p.optString("ean"), p.getString("enseigne"),
+                    p.optString("pays", "BE"), "",
                     p.getDouble("prix"), null, null, null, null, false, p.optBoolean("bio"), "", "", null, null);
             Promo.Niveau n = Coeur.comparer(Coeur.depuisJson(c.getJSONObject("attente")), promo);
             assertEquals(c.getString("quoi"), c.isNull("attendu") ? null : c.getString("attendu"),
@@ -51,6 +52,27 @@ public class CoeurTest {
         for (JSONObject c : cas("codes")) {
             assertEquals(c.getString("lu"), c.isNull("attendu") ? null : c.getString("attendu"),
                     Coeur.lireCode(c.getString("lu")));
+        }
+    }
+
+    @Test public void relevesFrancais() throws Exception {
+        for (JSONObject c : cas("releves")) {
+            Promo p = Coeur.lireReleve(c.getJSONObject("brut"));
+            if (c.isNull("attendu")) { assertNull(p); continue; }
+            JSONObject a = c.getJSONObject("attendu");
+            assertEquals(a.getString("cle"), p.cle());
+            assertEquals(a.getString("enseigne"), p.enseigne());
+            assertEquals(a.getString("ville"), p.ville());
+            assertEquals(a.getString("pays"), p.pays());
+            assertEquals((Integer) a.getInt("reduction"), p.reduction());
+            assertEquals(a.getString("condition"), p.condition());
+            assertEquals(a.getBoolean("bio"), p.bio());
+        }
+    }
+
+    @Test public void catalogues() throws Exception {
+        for (JSONObject c : cas("catalogues")) {
+            assertEquals(c.getString("attendu"), Coeur.lienCatalogues(Coeur.depuisJson(c.getJSONObject("attente"))));
         }
     }
 

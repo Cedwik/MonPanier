@@ -1,5 +1,8 @@
 {
   "comparer": [
+    {"quoi": "enseigne française dans le nom du magasin", "attente": {"produit": "riz", "enseignes": ["E.Leclerc"]}, "promo": {"nom": "Riz basmati", "pays": "FR", "enseigne": "Centre Commercial E. Leclerc", "prix": 2}, "attendu": "exact"},
+    {"quoi": "autre enseigne française", "attente": {"produit": "riz", "enseignes": ["Auchan"]}, "promo": {"nom": "Riz basmati", "pays": "FR", "enseigne": "Carrefour City", "prix": 2}, "attendu": null},
+    {"quoi": "pluriel traduit", "attente": {"produit": "Huiles d'olive", "marque": "Carapelli"}, "promo": {"nom": "Carapelli Olijfolie extra vierge", "enseigne": "Colruyt", "prix": 9}, "attendu": "exact"},
     {"quoi": "même code-barres, noms différents", "attente": {"produit": "Pâtes du dimanche", "ean": "8001250008749"}, "promo": {"nom": "De Cecco Spaghetti", "ean": "08001250008749", "enseigne": "Spar", "prix": 1}, "attendu": "exact"},
     {"quoi": "même nom, autre code-barres", "attente": {"produit": "Spaghetti", "marque": "De Cecco", "ean": "8001250008749"}, "promo": {"nom": "De Cecco Spaghetti", "ean": "8001250009999", "enseigne": "Spar", "prix": 1}, "attendu": "possible"},
     {"quoi": "même code mais trop cher", "attente": {"produit": "Spaghetti", "ean": "8001250008749", "prixMax": 0.5}, "promo": {"nom": "Spaghetti", "ean": "8001250008749", "enseigne": "Spar", "prix": 1}, "attendu": null},
@@ -48,7 +51,21 @@
     {"lu": "00000000", "attendu": null},
     {"lu": "", "attendu": null}
   ],
+  "releves": [
+    {"brut": {"product_code": "3", "location_id": 7, "price": 8.85, "price_without_discount": 12.79, "currency": "EUR", "date": "2026-12-21", "discount_type": "LOYALTY_PROGRAM", "product": {"product_name": "Huile d'olive", "brands": "Bio X", "quantity": "1 l", "labels_tags": ["en:organic"]}, "location": {"osm_brand": null, "osm_name": "Naturalia", "osm_address_city": "Lyon"}},
+     "attendu": {"cle": "fr-3-7|2027-01-04", "enseigne": "Naturalia", "ville": "Lyon", "pays": "FR", "reduction": 31, "condition": "avec la carte du magasin", "bio": true}},
+    {"brut": {"product_code": "3", "location_id": 7, "price": 515, "currency": "XPF", "date": "2026-12-22", "product": {"product_name": "A"}, "location": {"osm_name": "B"}}, "attendu": null},
+    {"brut": {"product_code": "3", "location_id": 7, "price": 5, "currency": "EUR", "date": "2026-12-22", "product": {"product_name": null}, "location": {"osm_name": "B"}}, "attendu": null},
+    {"brut": {"product_code": "3", "price": 5, "currency": "EUR", "date": "2026-12-22", "product": null, "location": null}, "attendu": null}
+  ],
+  "catalogues": [
+    {"attente": {"produit": "Huile d'olive", "marque": "Carapelli"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Carapelli"},
+    {"attente": {"produit": "Chocolat", "marque": "Côte d'Or"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20C%C3%B4te%20d'Or"},
+    {"attente": {"produit": "Lessive liquide"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Lessive%20liquide"}
+  ],
   "fiches": [
+    {"fiche": {"product_name": "", "brands": "Carapelli", "categories_tags_fr": ["Matières grasses", "Huiles d'olive", "en:non-open-products-facts"]}, "attendu": ["Huiles d'olive", "Carapelli"]},
+    {"fiche": {"product_name": "", "brands": "Carapelli"}, "attendu": ["", "Carapelli"]},
     {"fiche": {"product_name": "Spaghetti n12 Biologici", "brands": "De Cecco"}, "attendu": ["Spaghetti n12 Biologici", "De Cecco"]},
     {"fiche": {"product_name": "Nutella", "product_name_fr": "Nutella", "brands": "Ferrero, Nutella"}, "attendu": ["Nutella", ""]},
     {"fiche": {"product_name_fr": "NESTLE LION céréales 675g", "brands": "Nestlé,Lion"}, "attendu": ["NESTLE LION céréales", "Lion"]},

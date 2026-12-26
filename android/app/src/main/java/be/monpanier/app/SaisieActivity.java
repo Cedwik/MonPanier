@@ -84,9 +84,12 @@ public class SaisieActivity extends Activity {
         prix.setKeyListener(DigitsKeyListener.getInstance("0123456789,."));
         erreurPrix = Ui.erreur(champs);
         champs.addView(Ui.gras(this, "Enseignes (aucune cochée : toutes)", 16, R.color.texte), Ui.large(this, 16));
-        for (int i = 0; i < Coeur.ENSEIGNES.size(); i += 2) {
+        List<String> noms = new ArrayList<>(Coeur.ENSEIGNES);
+        if (depot.pays().contains("FR") || (ancienne != null
+                && ancienne.enseignes().stream().anyMatch(Coeur.ENSEIGNES_FRANCE::contains))) noms.addAll(Coeur.ENSEIGNES_FRANCE);
+        for (int i = 0; i < noms.size(); i += 2) {
             LinearLayout ligne = Ui.ligne(this);
-            for (String nom : Coeur.ENSEIGNES.subList(i, i + 2)) {
+            for (String nom : noms.subList(i, i + 2)) {
                 CheckBox c = new CheckBox(this);
                 c.setText(nom);
                 c.setTextSize(16);
@@ -206,10 +209,11 @@ public class SaisieActivity extends Activity {
     }
 
     void remplir(Coeur.Fiche fiche) {
-        ((AutoCompleteTextView) produit).setText(fiche.produit(), false);
+        if (!fiche.produit().isEmpty()) ((AutoCompleteTextView) produit).setText(fiche.produit(), false);
         marque.setText(fiche.marque(), false);
         marqueProposee = fiche.marque();
-        dire("Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
+        dire(fiche.produit().isEmpty() ? "Marque trouvée, mais pas le nom. Écrivez le produit, son code est gardé."
+                : "Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
     }
 
     private void valider() {

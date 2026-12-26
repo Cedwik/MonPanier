@@ -10,6 +10,9 @@
     <color name="sur_accent">#ffffff</color>
     <color name="promo">#ffd21f</color>
     <color name="sur_promo">#1b1a10</color>
+    <color name="france">#1f4b99</color>
+    <color name="sur_france">#ffffff</color>
+    <color name="trait_france">#1f4b99</color>
     <color name="erreur">#a3261b</color>
     <color name="onde">#33173f35</color>
 </resources>

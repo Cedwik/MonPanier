@@ -1,7 +1,10 @@
 package be.monpanier.app;
 
+import android.net.Uri;
+
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -24,6 +27,8 @@ final class Coeur {
 
     static final List<String> ENSEIGNES = List.of("Albert Heijn", "Aldi", "Bio-Planet", "Carrefour", "Colruyt",
             "Delhaize", "Intermarché", "Jumbo", "Lidl", "Spar");
+
+    static final List<String> ENSEIGNES_FRANCE = List.of("Auchan", "Casino", "E.Leclerc", "Franprix", "Monoprix", "Super U");
 
     private static final Set<String> MOTS_VIDES = ensemble(
             "a au aux d de des du en et l la le les un une avec n no nr met van het een the of ou");
@@ -88,7 +93,7 @@ final class Coeur {
     }
 
     private static List<String> variantes(String mot) {
-        for (List<String> g : EQUIVALENTS) if (g.contains(mot)) return g;
+        for (List<String> g : EQUIVALENTS) if (g.contains(mot) || g.contains(singulier(mot))) return g;
         return List.of(mot);
     }
 
@@ -107,10 +112,16 @@ final class Coeur {
         return Character.isDigit(mot.charAt(0)) || variantes(mot).get(0).equals("bio");
     }
 
+    // En France, le relevé porte le nom du magasin : « Carrefour City », « Centre Commercial E.Leclerc ».
+    private static boolean memeEnseigne(String nom, Promo p) {
+        String cle = cleEnseigne(p.enseigne());
+        return p.enFrance() ? cle.contains(cleEnseigne(nom)) : cle.equals(cleEnseigne(nom));
+    }
+
     /** POSSIBLE signifie : à vérifier en magasin. */
     static Promo.Niveau comparer(Attente a, Promo p) {
         if (!a.enseignes().isEmpty()
-                && a.enseignes().stream().noneMatch(e -> cleEnseigne(e).equals(cleEnseigne(p.enseigne())))) return null;
+                && a.enseignes().stream().noneMatch(e -> memeEnseigne(e, p))) return null;
         if (a.prixMax() != null && p.prix() != null && p.prix() > a.prixMax()) return null;
 
         String voulu = sansZeros(a.ean());
@@ -222,10 +233,47 @@ final class Coeur {
         boolean bio = false;
         for (int i = 0; regimes != null && i < regimes.length(); i++) bio |= "bio".equals(regimes.optString(i));
         String lien = texte(o, "product_url");
-        return new Promo(id + "|" + (fin == null ? "" : fin), nom, texte(o, "brand"), texte(o, "ean"), nomEnseigne(texte(o, "retailer")),
+        return new Promo(id + "|" + (fin == null ? "" : fin), nom, texte(o, "brand"), texte(o, "ean"), nomEnseigne(texte(o, "retailer")), "BE", "",
                 prix, baisse ? avant : null, reduction == null || reduction == 0 ? null : (int) Math.round(reduction),
                 debut, fin, statut.equals("upcoming") || (debut != null && debut.compareTo(aujourdhui) > 0), bio,
                 texte(o, "quantity"), condition(o), lien.startsWith("https://") ? lien : null, null);
+    }
+
+    static final int JOURS_RELEVES = 14;
+
+    /** Relevé Open Prices : une promo vue en rayon en France par un client, sans date de fin connue. */
+    static Promo lireReleve(JSONObject o) {
+        JSONObject produit = o.optJSONObject("product");
+        JSONObject lieu = o.optJSONObject("location");
+        Double prix = nombre(o, "price");
+        String vu = jour(o, "date");
+        if (produit == null || lieu == null || prix == null || vu == null || !texte(o, "currency").equals("EUR")) return null;
+        String nom = texte(produit, "product_name");
+        if (nom.isEmpty()) return null;
+        Double avant = nombre(o, "price_without_discount");
+        boolean baisse = avant != null && avant > prix;
+        String enseigne = texte(lieu, "osm_brand");
+        if (enseigne.isEmpty()) enseigne = texte(lieu, "osm_name");
+        String condition = switch (texte(o, "discount_type")) {
+            case "QUANTITY" -> "pour plusieurs achetés";
+            case "LOYALTY_PROGRAM" -> "avec la carte du magasin";
+            default -> "";
+        };
+        JSONArray labels = produit.optJSONArray("labels_tags");
+        boolean bio = false;
+        for (int i = 0; labels != null && i < labels.length(); i++) bio |= "en:organic".equals(labels.optString(i));
+        String code = texte(o, "product_code");
+        return new Promo("fr-" + code + "-" + texte(o, "location_id") + "|" + LocalDate.parse(vu).plusDays(JOURS_RELEVES),
+                nom, texte(produit, "brands"), code, enseigne.isEmpty() ? "Magasin" : enseigne, "FR",
+                texte(lieu, "osm_address_city"), prix, baisse ? avant : null,
+                baisse ? (Integer) (int) Math.round((1 - prix / avant) * 100) : null, vu, null, false, bio,
+                texte(produit, "quantity"), condition, null, null);
+    }
+
+    /** Recherche dans les catalogues français de Bonial : leurs adresses par marque ne se devinent pas à coup sûr. */
+    static String lienCatalogues(Attente a) {
+        return "https://www.google.com/search?q="
+                + Uri.encode("site:bonial.fr promo " + (a.marque().isEmpty() ? a.produit() : a.marque()));
     }
 
     static String nomEnseigne(String cle) {
@@ -260,7 +308,8 @@ final class Coeur {
         List<String> enseignes = new ArrayList<>();
         JSONArray liste = o.optJSONArray("enseignes");
         for (int i = 0; liste != null && i < liste.length(); i++) {
-            if (ENSEIGNES.contains(liste.optString(i))) enseignes.add(liste.optString(i));
+            String e = liste.optString(i);
+            if (ENSEIGNES.contains(e) || ENSEIGNES_FRANCE.contains(e)) enseignes.add(e);
         }
         String id = texte(o, "id");
         String ean = lireCode(texte(o, "ean"));
@@ -304,6 +353,12 @@ final class Coeur {
         String produit = propre(texte(o, "product_name_fr"));
         if (produit.isEmpty()) produit = propre(texte(o, "product_name"));
         produit = propre(FORMATS.matcher(produit).replaceAll(" ")).replaceAll("[\\s,;:/-]+$", "");
+        // Fiche sans nom : la catégorie la plus précise (« Huiles d'olive ») dit déjà ce que c'est.
+        JSONArray categories = o.optJSONArray("categories_tags_fr");
+        for (int i = categories == null ? -1 : categories.length() - 1; i >= 0 && produit.isEmpty(); i--) {
+            String c = categories.optString(i);
+            if (!c.matches("^\\w\\w:.*")) produit = propre(FORMATS.matcher(c).replaceAll(" "));
+        }
         if (criard(produit)) produit = produit.toLowerCase(Locale.FRENCH);
         if (!produit.isEmpty()) produit = produit.substring(0, 1).toUpperCase(Locale.FRENCH) + produit.substring(1);
         String nom = " " + normaliser(produit) + " ";

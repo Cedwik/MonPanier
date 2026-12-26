@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Constructeurs de vues : tailles, polices et formes communes à tous les écrans. */
 final class Ui {
@@ -170,12 +171,21 @@ final class Ui {
 
     /** Les conditions de PrijsProfeet demandent la source, avec un lien, sur chaque écran qui montre ses données. */
     static TextView mentionSource(Activity a) {
-        TextView t = texte(a, "Promotions : PrijsProfeet. Prix à vérifier en magasin.", 14, R.color.second);
+        TextView t = texte(a, sources(a), 14, R.color.second);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(a, 48));
         t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-        t.setOnClickListener(v -> ouvrir(a, "https://www.prijsprofeet.be/"));
+        t.setOnClickListener(v -> ouvrir(a, new Depot(a).pays().contains("BE") ? "https://www.prijsprofeet.be/"
+                : "https://prices.openfoodfacts.org/"));
         return t;
+    }
+
+    static String sources(Context c) {
+        Set<String> pays = new Depot(c).pays();
+        List<String> r = new ArrayList<>();
+        if (pays.contains("BE")) r.add("PrijsProfeet (Belgique)");
+        if (pays.contains("FR")) r.add("Open Prices (France)");
+        return "Promotions : " + String.join(", ", r);
     }
 
     static void ouvrir(Activity a, String lien) {
@@ -203,6 +213,11 @@ final class Ui {
         a.setContentView(racine);
     }
 
+    /** Le pays est toujours écrit : la couleur seule ne suffit pas à tout le monde. */
+    static String magasin(Promo p) {
+        return p.enFrance() ? p.enseigne() + ", France" : p.enseigne();
+    }
+
     static String euros(double v) {
         return NumberFormat.getCurrencyInstance(BELGE).format(v);
     }
@@ -212,6 +227,7 @@ final class Ui {
     }
 
     static String periode(Promo p) {
+        if (p.enFrance()) return "vu le " + date(p.debut()) + (p.ville().isEmpty() ? "" : " à " + p.ville());
         List<String> r = new ArrayList<>();
         if (p.aVenir() && p.debut() != null) r.add("à partir du " + date(p.debut()));
         if (p.fin() != null) r.add("jusqu'au " + date(p.fin()));

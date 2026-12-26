@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private final Etiquettes etiquettes = new Etiquettes();
     private ListView liste;
     private TextView etat;
+    private TextView source;
     private Button verifier;
     private LinearLayout retire;
     private boolean enCours;
@@ -89,12 +90,14 @@ public class MainActivity extends Activity {
         actions.addView(Ui.bouton(this, "Scanner", false,
                 v -> startActivity(new Intent(this, SaisieActivity.class).putExtra("scanner", true))), ps);
         racine.addView(actions, Ui.large(this, 8));
-        racine.addView(Ui.mentionSource(this), Ui.large(this, 0));
+        source = Ui.mentionSource(this);
+        racine.addView(source, Ui.large(this, 0));
         Ui.montrer(this, racine);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        source.setText(Ui.sources(this));
         liste.setDividerHeight(Ui.dp(this, depot.tailleReduite() ? 6 : 14));
         dessiner();
         ControleService.programmer(this);
@@ -213,7 +216,8 @@ public class MainActivity extends Activity {
         Promo p = r == null || r.trouvees().isEmpty() ? null : r.trouvees().get(0);
         List<String> infos = new ArrayList<>();
         if (p != null) {
-            infos.add(p.enseigne());
+            infos.add(Ui.magasin(p));
+            if (!p.ville().isEmpty()) infos.add(p.ville());
             if (!p.condition().isEmpty()) infos.add(p.condition());
             if (p.aVenir() && p.debut() != null) infos.add("à partir du " + Ui.date(p.debut()));
             if (p.niveau() == Promo.Niveau.POSSIBLE) infos.add("à vérifier");
@@ -231,13 +235,12 @@ public class MainActivity extends Activity {
         if (!infos.isEmpty()) textes.addView(Ui.texte(this, String.join(", ", infos), 15, R.color.second));
         l.addView(textes, Ui.place(this, 0, 1, 0));
         if (p != null) {
-            boolean sur = p.niveau() == Promo.Niveau.EXACT;
             TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), 25);
             if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
-            prix.setTextColor(getColor(sur ? R.color.sur_promo : R.color.texte));
+            prix.setTextColor(getColor(encre(p)));
             prix.setGravity(Gravity.CENTER);
             prix.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-            prix.setBackground(fondPromo(sur, 8));
+            prix.setBackground(fondPromo(p, 8));
             LinearLayout.LayoutParams pp = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
             pp.setMarginStart(Ui.dp(this, 12));
             l.addView(prix, pp);
@@ -280,13 +283,21 @@ public class MainActivity extends Activity {
                 corps.addView(plus, Ui.large(this, 12));
             }
             if (r.probleme()) {
-                corps.addView(Ui.texte(this, "PrijsProfeet n'a pas répondu. Vérifiez votre connexion, puis touchez « Vérifier ».",
+                corps.addView(Ui.texte(this, "Une source de promotions n'a pas répondu. Vérifiez votre connexion, puis touchez « Vérifier ».",
                         16, R.color.erreur), Ui.large(this, 8));
             } else if (r.trouvees().isEmpty()) {
                 corps.addView(Ui.texte(this, "Pas de promo pour le moment.", 16, R.color.second));
             }
         }
 
+        if (depot.pays().contains("FR")) {
+            TextView catalogues = Ui.texte(this, "Chercher dans les catalogues français", 16, R.color.texte);
+            catalogues.setPaintFlags(catalogues.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            catalogues.setMinHeight(Ui.dp(this, 48));
+            catalogues.setGravity(Gravity.CENTER_VERTICAL);
+            catalogues.setOnClickListener(v -> Ui.ouvrir(this, Coeur.lienCatalogues(a)));
+            corps.addView(catalogues, Ui.large(this, 4));
+        }
         LinearLayout outils = Ui.ligne(this);
         Button modifier = Ui.bouton(this, "Modifier", false, v ->
                 startActivity(new Intent(this, SaisieActivity.class).putExtra("id", a.id())));
@@ -297,33 +308,37 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams ecart = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
         ecart.setMarginStart(Ui.dp(this, 8));
         outils.addView(retirer, ecart);
-        corps.addView(outils, Ui.large(this, 12));
+        corps.addView(outils, Ui.large(this, 8));
         return corps;
     }
 
-    /** Jaune si la promo est sûre, pointillés si elle est à vérifier. */
-    private GradientDrawable fondPromo(boolean sur, int rayon) {
+    private static int encre(Promo p) {
+        return p.niveau() == Promo.Niveau.POSSIBLE ? R.color.texte : p.enFrance() ? R.color.sur_france : R.color.sur_promo;
+    }
+
+    /** Promo sûre : jaune en Belgique, bleu en France. À vérifier : pointillés. */
+    private GradientDrawable fondPromo(Promo p, int rayon) {
         GradientDrawable fond = new GradientDrawable();
         float r = Ui.dp(this, rayon);
         fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
-        if (sur) fond.setColor(getColor(R.color.promo));
-        else fond.setStroke(Ui.dp(this, 2), getColor(R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
+        if (p.niveau() == Promo.Niveau.EXACT) fond.setColor(getColor(p.enFrance() ? R.color.france : R.color.promo));
+        else fond.setStroke(Ui.dp(this, 2), getColor(p.enFrance() ? R.color.trait_france : R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
         return fond;
     }
 
     private View promo(Promo p) {
         boolean sur = p.niveau() == Promo.Niveau.EXACT;
-        int encre = sur ? R.color.sur_promo : R.color.texte;
+        int encre = encre(p);
         LinearLayout l = Ui.colonne(this);
         int m = Ui.dp(this, 14);
         l.setPadding(m, m, m, m);
-        l.setBackground(fondPromo(sur, 14));
+        l.setBackground(fondPromo(p, 14));
 
         TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), sur ? 52 : 36);
         if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
         prix.setTextColor(getColor(encre));
         l.addView(prix);
-        l.addView(Ui.gras(this, p.enseigne(), 18, encre), Ui.large(this, 4));
+        l.addView(Ui.gras(this, Ui.magasin(p), 18, encre), Ui.large(this, 4));
         l.addView(Ui.texte(this, p.quantite().isEmpty() ? p.nom() : p.nom() + ", " + p.quantite().replace(' ', '\u00a0'), 16, encre));
         if (!p.condition().isEmpty()) l.addView(Ui.gras(this, "Prix " + p.condition(), 16, encre));
         String avant = Ui.avant(p);

@@ -6,12 +6,12 @@
   color-scheme: light dark;
   --fond: #e9eeec; --surface: #fbfdfc; --surface-paire: #f1f6f3; --texte: #14251f; --second: #4a5f57;
   --filet: #6d8178; --rail: #b4c2bc; --accent: #173f35; --sur-accent: #ffffff;
-  --promo: #ffd21f; --sur-promo: #1b1a10; --erreur: #a3261b;
+  --promo: #ffd21f; --sur-promo: #1b1a10; --france: #1f4b99; --sur-france: #ffffff; --trait-france: #1f4b99; --erreur: #a3261b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --fond: #101a17; --surface: #1b2824; --surface-paire: #21302b; --texte: #e8f0ec; --second: #a9bbb4;
-    --filet: #789088; --rail: #3d4f48; --accent: #a9dcc8; --sur-accent: #0e211b; --erreur: #ffb1a6;
+    --filet: #789088; --rail: #3d4f48; --accent: #a9dcc8; --sur-accent: #0e211b; --trait-france: #8fb4f5; --erreur: #ffb1a6;
   }
 }
 * { box-sizing: border-box; }
@@ -85,6 +85,11 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .promo.possible { background: none; color: var(--texte); border: 2px dashed var(--filet); }
 .promo.possible .prix { font-size: 2.3rem; }
 .promo .doute { font-weight: 700; }
+/* France : bleu, et toujours le mot « France » dans l'étiquette. */
+.promo.FR, .resume .prix-court.FR { background: var(--france); color: var(--sur-france); }
+.promo.FR.possible, .resume .prix-court.FR.possible { background: none; color: var(--texte); border-color: var(--trait-france); }
+.catalogues { margin: 0 1rem .6rem; }
+.catalogues a { display: inline-block; padding-block: .6rem; }
 .probleme { padding: 0 1rem 1rem; color: var(--erreur); }
 /* Taille réduite : une ligne par article, le détail s'ouvre au toucher. */
 .resume { width: 100%; min-height: 56px; padding: .4rem 1rem; border: 0; border-radius: 0; background: none; color: inherit;

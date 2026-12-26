@@ -22,7 +22,14 @@ La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la cop
 - **Jaune** : tous les mots du produit sont dans l'annonce.
 - **Pointillés** : la marque correspond, mais l'annonce est générale (« pasta De Cecco ») ou ne cite pas un détail comme « bio ». À vérifier en magasin.
 
-## Source des promotions
+## Pays
+
+Belgique et France s'activent séparément dans les Réglages. Les promos françaises sont en bleu et viennent
+d'[Open Prices](https://prices.openfoodfacts.org/) (licence ODbL) : des clients relèvent les prix en rayon. C'est libre mais
+clairsemé, environ 70 promos en deux semaines pour toute la France fin 2026. Aucune source ouverte des folders français
+n'a été trouvée ; chaque produit porte donc un simple lien de recherche dans les catalogues de Bonial, sans rien en recopier.
+
+## Source des promotions belges
 
 [PrijsProfeet](https://www.prijsprofeet.be/), accès public et sans clé. Ses conditions demandent de :
 

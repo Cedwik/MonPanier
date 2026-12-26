@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { comparer, exporter, importer, indexer, lireCode, lireFiche, lirePromo, requetes, suggerer, trouver } from "../site/coeur.js";
+import { comparer, exporter, importer, indexer, lienCatalogues, lireCode, lireFiche, lirePromo, lireReleve, requetes, suggerer, trouver } from "../site/coeur.js";
 
 const cas = JSON.parse(readFileSync(new URL("./cas.json", import.meta.url)));
 
@@ -12,6 +12,14 @@ for (const c of cas.requetes) {
   test(`requetes : ${c.attente.produit}`, () => assert.deepEqual(requetes(c.attente), c.attendu));
 }
 for (const c of cas.codes) test(`code : ${c.lu}`, () => assert.equal(lireCode(c.lu), c.attendu));
+for (const c of cas.catalogues) test(`catalogues : ${c.attendu}`, () => assert.equal(lienCatalogues({ marque: "", ...c.attente }), c.attendu));
+for (const [i, c] of cas.releves.entries()) {
+  test(`releve ${i}`, () => {
+    const promo = lireReleve(c.brut);
+    if (!c.attendu) return assert.equal(promo, null);
+    for (const [champ, valeur] of Object.entries(c.attendu)) assert.equal(promo[champ], valeur, champ);
+  });
+}
 for (const c of cas.fiches) {
   test(`fiche : ${c.attendu[0]}`, () => assert.deepEqual(Object.values(lireFiche(c.fiche)), c.attendu));
 }

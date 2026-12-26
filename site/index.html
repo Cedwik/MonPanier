@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MonPanier : les promos que vous attendez</title>
-<meta name="description" content="Notez les produits que vous attendez en promotion et voyez où ils le sont dans dix enseignes belges.">
+<meta name="description" content="Notez les produits que vous attendez en promotion et voyez où ils le sont dans des magasins belges et français.">
 <meta name="theme-color" content="#173f35">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -70,7 +70,7 @@
 </main>
 
 <footer>
-  <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a>. Prix indicatifs, à vérifier en magasin.</p>
+  <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a> en Belgique, <a href="https://prices.openfoodfacts.org/">Open Prices</a> en France. Prix indicatifs, à vérifier en magasin.</p>
 </footer>
 
 <dialog id="viseur" aria-labelledby="titre-viseur">
@@ -90,6 +90,12 @@
 
 <dialog id="reglages" aria-labelledby="titre-reglages">
   <h2 id="titre-reglages">Réglages</h2>
+  <fieldset>
+    <legend>Pays</legend>
+    <div id="choix-pays" class="enseignes"></div>
+    <p class="erreur" id="erreur-pays" role="alert"></p>
+    <p>Les promos françaises sont en bleu. Elles sont relevées en rayon par des clients et restent rares : pour les folders, suivez le lien vers les catalogues sous chaque produit.</p>
+  </fieldset>
   <fieldset id="tailles">
     <legend>Taille des articles</legend>
     <div class="enseignes">

@@ -13,21 +13,40 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Seul endroit qui parle à PrijsProfeet. Une instance par vérification : une même question n'est posée qu'une fois. */
+/** Seul endroit qui lit les promos : PrijsProfeet pour la Belgique, Open Prices (ODbL) pour la France. Une instance par vérification : une même question n'est posée qu'une fois. */
 final class Source {
     private static final String API = "https://www.prijsprofeet.be/api/v1/search";
     private static final int PAGES_MAX = 3; // 300 promotions par recherche
     private final Map<String, JSONArray> dejaLues = new HashMap<>();
+    private List<Promo> releves;
 
     static String aujourdhui() {
         return LocalDate.now(ZoneId.of("Europe/Brussels")).toString();
     }
 
-    List<Promo> promosPour(Attente a) throws IOException {
+    record Lecture(List<Promo> trouvees, boolean complet) {}
+
+    /** Si un pays ne répond pas, ses promos déjà connues restent. */
+    Lecture promosPour(Attente a, Set<String> pays, List<Promo> anciennes) {
+        List<Promo> promos = new ArrayList<>();
+        boolean complet = true;
+        for (String p : pays) {
+            try {
+                promos.addAll(p.equals("FR") ? relevesFrancais() : promosBelges(a));
+            } catch (IOException e) {
+                complet = false;
+                for (Promo ancienne : anciennes) if (ancienne.pays().equals(p)) promos.add(ancienne);
+            }
+        }
+        return new Lecture(Coeur.trouver(a, promos), complet);
+    }
+
+    private List<Promo> promosBelges(Attente a) throws IOException {
         String jour = aujourdhui();
         List<Promo> promos = new ArrayList<>();
         for (String q : Coeur.requetes(a)) {
@@ -40,15 +59,40 @@ final class Source {
                 }
             }
         }
-        return Coeur.trouver(a, promos);
+        return promos;
     }
 
-    /** Nom et marque d'un code-barres, ou null si aucun catalogue ne le connaît. */
+    /** Toutes les promos relevées en France depuis deux semaines : assez peu nombreuses pour être lues d'un coup. */
+    private List<Promo> relevesFrancais() throws IOException {
+        if (releves != null) return releves;
+        List<Promo> r = new ArrayList<>();
+        String depuis = LocalDate.parse(aujourdhui()).minusDays(Coeur.JOURS_RELEVES).toString();
+        for (int page = 1; page <= PAGES_MAX; page++) {
+            try {
+                JSONObject reponse = new JSONObject(telecharger("https://prices.openfoodfacts.org/api/v1/prices"
+                        + "?price_is_discounted=true&location__osm_address_country_code=FR&currency=EUR&order_by=-date"
+                        + "&date__gte=" + depuis + "&size=100&page=" + page));
+                JSONArray lot = reponse.getJSONArray("items");
+                for (int i = 0; i < lot.length(); i++) {
+                    Promo p = Coeur.lireReleve(lot.getJSONObject(i));
+                    if (p != null) r.add(p);
+                }
+                if (page >= reponse.optInt("pages")) break;
+            } catch (JSONException e) {
+                throw new IOException("réponse inattendue", e);
+            }
+        }
+        releves = r;
+        return r;
+    }
+
+    /** Nom et marque d'un code-barres (nom vide si seule la marque est connue), ou null si aucun catalogue ne le connaît. */
     Coeur.Fiche ficheDuCode(String ean) throws IOException {
+        Coeur.Fiche fiche;
         try {
             JSONObject o = new JSONObject(telecharger("https://world.openfoodfacts.org/api/v2/product/" + ean
-                    + "?product_type=all&fields=product_name_fr,product_name,brands")).optJSONObject("product");
-            Coeur.Fiche fiche = o == null ? null : Coeur.lireFiche(o);
+                    + "?product_type=all&lc=fr&fields=product_name_fr,product_name,brands,categories_tags_fr")).optJSONObject("product");
+            fiche = o == null ? null : Coeur.lireFiche(o);
             if (fiche != null && !fiche.produit().isEmpty()) return fiche;
         } catch (JSONException e) {
             throw new IOException("réponse inattendue", e);
@@ -60,7 +104,7 @@ final class Source {
                 return new Coeur.Fiche(o.optString("name"), o.isNull("brand") ? "" : o.optString("brand"));
             }
         }
-        return null;
+        return fiche != null && !fiche.marque().isEmpty() ? fiche : null;
     }
 
     private JSONArray chercher(String q, String statut) throws IOException {
