@@ -23,6 +23,8 @@ import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.RadioButton;
 import android.widget.TextView;
+import com.google.android.gms.tasks.TaskCompletionSource;
+import com.google.android.gms.tasks.Tasks;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.List;
@@ -33,6 +35,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
@@ -179,6 +182,35 @@ public class EcransTest {
         trouver(v, TextView.class, "Ajouter").performClick();
         assertEquals("8001250008749", depot.attentes().get(0).ean());
         assertEquals("De Cecco", depot.attentes().get(0).marque());
+    }
+
+    /** Le viseur passe devant l'application, qu'Android arrête pendant ce temps. */
+    @Test public void leCodeArriveAlorsQueLeViseurCacheLEcran() {
+        ActivityController<SaisieActivity> ecran = Robolectric.buildActivity(SaisieActivity.class).setup();
+        TaskCompletionSource<String> scan = new TaskCompletionSource<>();
+        ecran.get().suivre(scan.getTask());
+        ecran.pause().stop();
+        scan.setResult("5425027280153");
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        ecran.restart().start().resume();
+        assertTrue(trouver(ecran.get().getWindow().getDecorView(), TextView.class, "Code-barres 5425027280153").isShown());
+    }
+
+    @Test public void leCodeArriveApresUneRotation() {
+        ActivityController<SaisieActivity> ecran = Robolectric.buildActivity(SaisieActivity.class).setup();
+        TaskCompletionSource<String> scan = new TaskCompletionSource<>();
+        ecran.get().suivre(scan.getTask());
+        ecran.recreate();
+        scan.setResult("5425027280153");
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(trouver(ecran.get().getWindow().getDecorView(), TextView.class, "Code-barres 5425027280153").isShown());
+    }
+
+    @Test public void unScanSansResultatLeDit() {
+        SaisieActivity a = Robolectric.buildActivity(SaisieActivity.class).setup().get();
+        a.suivre(Tasks.forCanceled());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(trouver(a.getWindow().getDecorView(), TextView.class, "Aucun code lu.").isShown());
     }
 
     @Test public void modifierGardeLaPlace() {

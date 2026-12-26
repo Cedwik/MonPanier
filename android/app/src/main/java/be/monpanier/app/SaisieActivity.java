@@ -15,21 +15,27 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import com.google.android.gms.tasks.Task;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.json.JSONException;
 
 /** Ajouter ou modifier un produit attendu. */
 public class SaisieActivity extends Activity {
+    private static WeakReference<SaisieActivity> actuel = new WeakReference<>(null);
+
     private Depot depot;
     private Attente ancienne;
     private EditText produit;
     private AutoCompleteTextView marque;
     private String marqueProposee = "";
     private String ean = "";
+    private boolean recherche;
     private TextView etatScan;
     private LinearLayout ligneCode;
     private TextView texteCode;
@@ -40,6 +46,7 @@ public class SaisieActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        actuel = new WeakReference<>(this);
         depot = new Depot(this);
         String id = getIntent().getStringExtra("id");
         for (Attente a : depot.attentes()) if (a.id().equals(id)) ancienne = a;
@@ -122,12 +129,14 @@ public class SaisieActivity extends Activity {
         racine.addView(actions, pa);
         Ui.montrer(this, racine);
         produit.requestFocus();
+        if (b != null && b.getBoolean("recherche")) chercher(ean);
         if (b == null && getIntent().getBooleanExtra("scanner", false)) scanner();
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putString("ean", ean);
+        b.putBoolean("recherche", recherche);
     }
 
     private void noterCode(String code) {
@@ -143,11 +152,23 @@ public class SaisieActivity extends Activity {
 
     /** Le viseur est celui des services Google Play : l'application n'a pas besoin d'accéder à l'appareil photo. */
     private void scanner() {
-        GmsBarcodeScanning.getClient(this, new GmsBarcodeScannerOptions.Builder().enableAutoZoom().build())
-                .startScan()
-                .addOnSuccessListener(this, code -> recevoir(code.getRawValue() == null ? "" : code.getRawValue()))
-                .addOnFailureListener(this, e -> dire("Le scanner n'est pas encore prêt. Vérifiez la connexion et "
-                        + "les services Google Play, puis recommencez dans une minute."));
+        suivre(GmsBarcodeScanning.getClient(this, new GmsBarcodeScannerOptions.Builder().enableAutoZoom().build())
+                .startScan().continueWith(t -> String.valueOf(t.getResult().getRawValue())));
+    }
+
+    void suivre(Task<String> scan) {
+        // Jamais addOnSuccessListener(this, …) : Android arrête cet écran pendant que le viseur est devant,
+        // et une écoute liée à l'écran disparaît alors sans rien transmettre.
+        scan.addOnSuccessListener(lu -> transmettre(ecran -> ecran.recevoir(lu)))
+                .addOnCanceledListener(() -> transmettre(ecran -> ecran.dire("Aucun code lu.")))
+                .addOnFailureListener(e -> transmettre(ecran -> ecran.dire("Le scanner n'est pas encore prêt. Vérifiez la connexion et "
+                        + "les services Google Play, puis recommencez dans une minute.")));
+    }
+
+    /** L'écran a pu être recréé entre-temps (rotation, mémoire) : le résultat va à celui qui existe maintenant. */
+    private static void transmettre(Consumer<SaisieActivity> suite) {
+        SaisieActivity ecran = actuel.get();
+        if (ecran != null && !ecran.isDestroyed()) suite.accept(ecran);
     }
 
     /** Suite d'un scan : une liste partagée est importée, un code produit remplit le formulaire. */
@@ -168,9 +189,15 @@ public class SaisieActivity extends Activity {
         }
         produit.setText("");
         marque.setText("");
+        chercher(code);
+    }
+
+    private void chercher(String code) {
         noterCode(code);
+        recherche = true;
         dire("Recherche du produit…");
         Controle.chercherCode(code, (fiche, reponse) -> {
+            recherche = false;
             if (isDestroyed() || !ean.equals(code) || produit.length() > 0) return;
             if (fiche != null) remplir(fiche);
             else dire(reponse ? "Produit absent des catalogues. Écrivez son nom, son code est gardé."
