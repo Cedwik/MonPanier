@@ -1,0 +1,189 @@
+// Règles de correspondance entre un produit attendu et une promotion.
+// Le même comportement existe en Java (android/.../Coeur.java) : tests/cas.json vérifie les deux.
+
+const MOTS_VIDES = new Set(
+  "a au aux d de des du en et l la le les un une avec n no nr met van het een the of ou".split(" "),
+);
+
+// Les folders belges sont surtout en néerlandais : chaque ligne réunit des mots équivalents.
+const EQUIVALENTS = [
+  "bio biologique biologisch biologische biologici biologico organic",
+  "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
+  "huile olie", "olive olives olijf olijven olijfolie", "riz rijst", "pain brood",
+  "oeuf oeufs ei eieren", "poulet kip kipfilet", "jambon ham", "saumon zalm", "thon tonijn",
+  "biere bier", "vin wijn", "eau water", "sucre suiker", "farine bloem", "chocolat chocolade",
+  "yaourt yoghurt", "creme room", "pomme pommes appel appels", "banane bananen banaan",
+  "tomate tomates tomaat tomaten", "terre aardappel aardappelen", "frites frieten friet",
+  "couche couches luier luiers", "lessive wasmiddel", "vaisselle afwasmiddel vaatwas vaatwastabletten",
+  "shampooing shampoo", "dentifrice tandpasta", "toilette toiletpapier", "glace ijs roomijs",
+  "biscuit biscuits koek koeken koekjes", "jus sap sinaasappelsap", "confiture confituur",
+  "miel honing", "viande vlees", "hache gehakt", "crevette crevettes garnalen", "legumes groenten",
+  "fraise fraises aardbei aardbeien", "complet complete integrale volkoren", "entier volle",
+].map((ligne) => ligne.split(" "));
+
+// Un folder annonce souvent « pasta De Cecco » sans citer chaque forme de pâtes.
+const FAMILLES = [
+  ["pasta", "spaghetti penne fusilli rigatoni tagliatelle linguine farfalle macaroni lasagne capellini conchiglie orecchiette"],
+].map(([famille, membres]) => [famille, new Set(membres.split(" "))]);
+
+const MOTS_DE_GAMME = new Set("assortiment gamme gamma alle tous toutes producten produits".split(" "));
+const FAUX_AMIS = new Set(["pindakaas", "halfvolle"]);
+
+export const ENSEIGNES = [
+  "Albert Heijn", "Aldi", "Bio-Planet", "Carrefour", "Colruyt",
+  "Delhaize", "Intermarché", "Jumbo", "Lidl", "Spar",
+];
+
+export function normaliser(texte) {
+  return String(texte ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/gi, "oe").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// La source écrit « albert_heijn_be » pour la Belgique.
+export const cleEnseigne = (nom) => normaliser(nom).replace(/ be$/, "").replace(/ /g, "");
+
+export function mots(texte) {
+  return normaliser(texte).split(" ").filter((m) => m && !MOTS_VIDES.has(m));
+}
+
+const singulier = (m) => (m.length > 3 && m.endsWith("s") ? m.slice(0, -1) : m);
+
+function variantes(mot) {
+  return EQUIVALENTS.find((groupe) => groupe.includes(mot)) ?? [mot];
+}
+
+function present(mot, motsDuNom) {
+  return variantes(mot).some((v) =>
+    motsDuNom.some((n) =>
+      singulier(n) === singulier(v) ||
+      // Mots composés néerlandais : « volkorenbrood » est un « brood ».
+      (v.length >= 4 && n.endsWith(v) && !FAUX_AMIS.has(n))));
+}
+
+const estNuance = (mot) => /^\d/.test(mot) || variantes(mot)[0] === "bio";
+
+/** Renvoie "exact", "possible" (à vérifier en magasin) ou null. */
+export function comparer(attente, promo) {
+  if (attente.enseignes?.length &&
+      !attente.enseignes.some((e) => cleEnseigne(e) === cleEnseigne(promo.enseigne))) return null;
+  if (attente.prixMax != null && promo.prix != null && promo.prix > attente.prixMax) return null;
+
+  const nom = mots(`${promo.marque ?? ""} ${promo.nom}`);
+  if (promo.bio) nom.push("bio");
+  const marque = mots(attente.marque);
+  if (!marque.every((m) => nom.some((n) => singulier(n) === singulier(m)))) return null;
+
+  const demandes = mots(attente.produit).filter((m) => !marque.includes(m));
+  const absents = demandes.filter((m) => !present(m, nom));
+  if (!absents.length) return "exact";
+
+  const importants = absents.filter((m) => !estNuance(m));
+  if (!importants.length) return "possible";
+  if (!marque.length) return null;
+  const annonceGenerale = nom.some((n) => MOTS_DE_GAMME.has(n));
+  const memeFamille = importants.every((m) =>
+    FAMILLES.some(([famille, membres]) => membres.has(m) && present(famille, nom)));
+  return annonceGenerale || memeFamille ? "possible" : null;
+}
+
+/** Textes à envoyer à la recherche : la marque si elle est connue, sinon le produit (français puis néerlandais). */
+export function requetes(attente) {
+  if (mots(attente.marque).length) return [normaliser(attente.marque)];
+  const utiles = mots(attente.produit).filter((m) => !estNuance(m));
+  const base = utiles.length ? utiles : mots(attente.produit);
+  const traduits = base.map((m) => {
+    const groupe = EQUIVALENTS.find((g) => g.includes(m));
+    return groupe ? NEERLANDAIS.get(groupe) : m;
+  });
+  return [...new Set([base.join(" "), traduits.join(" ")])].filter(Boolean);
+}
+
+const PREMIER_MOT_NL = new Set((
+  "biologisch pasta melk boter kaas koffie thee olie olijf rijst brood eieren kip ham zalm tonijn bier wijn " +
+  "water suiker bloem chocolade yoghurt room appel banaan tomaat aardappel frieten luiers wasmiddel " +
+  "afwasmiddel shampoo tandpasta toiletpapier ijs koekjes sap confituur honing vlees gehakt garnalen " +
+  "groenten aardbeien volkoren volle bonen gemalen").split(" "));
+const NEERLANDAIS = new Map(EQUIVALENTS.map((g) => [g, g.find((m) => PREMIER_MOT_NL.has(m)) ?? g[0]]));
+
+const nombre = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const jour = (v) => (v ? String(v).slice(0, 10) : null);
+
+/** Le prix annoncé est un prix par pièce : il ne vaut souvent que pour plusieurs achats ou avec une carte. */
+function condition(brut) {
+  const lot = Number(brut.multi_buy_quantity) || (brut.promotion_type === "one_plus_one" ? 2 : 0);
+  return [lot > 1 && `par pièce, pour ${lot} achetés`, brut.card_required && `avec la carte ${brut.card_required}`]
+    .filter(Boolean).join(", ");
+}
+
+/** Convertit une ligne de l'API PrijsProfeet. Renvoie null si ce n'est pas une promotion en cours ou à venir. */
+export function lirePromo(brut, aujourdhui) {
+  const prix = nombre(brut.price);
+  const prixAvant = nombre(brut.original_price);
+  const fin = jour(brut.valid_until);
+  const debut = jour(brut.valid_from);
+  if (fin && fin < aujourdhui) return null;
+  const statut = brut.promotion_status;
+  const baisse = prix != null && prixAvant != null && prixAvant > prix;
+  if (statut ? statut !== "active" && statut !== "upcoming" : !baisse && !brut.promotion_type) return null;
+  const reduction = nombre(brut.savings_percentage)
+    ?? (baisse ? (1 - prix / prixAvant) * 100 : null);
+  // product_id contient la date du relevé : seul base_product_id reste le même d'un jour à l'autre.
+  const id = String(brut.base_product_id ?? brut.product_id ?? brut.id ?? `${brut.retailer}-${brut.name}`);
+  return {
+    cle: `${id}|${fin ?? ""}`,
+    nom: String(brut.name ?? ""),
+    marque: brut.brand ?? "",
+    enseigne: nomEnseigne(brut.retailer),
+    prix,
+    prixAvant: baisse ? prixAvant : null,
+    reduction: reduction ? Math.round(reduction) : null,
+    debut,
+    fin,
+    aVenir: statut === "upcoming" || Boolean(debut && debut > aujourdhui),
+    condition: condition(brut),
+    bio: (brut.dietary_tags ?? []).includes("bio"),
+    quantite: brut.quantity ? String(brut.quantity) : "",
+    lien: /^https:\/\//.test(brut.product_url ?? "") ? brut.product_url : null,
+  };
+}
+
+export function nomEnseigne(cle) {
+  return ENSEIGNES.find((e) => cleEnseigne(e) === cleEnseigne(cle)) ?? String(cle ?? "");
+}
+
+/** Promotions qui répondent à l'attente, les plus sûres et les plus fortes d'abord. */
+export function trouver(attente, promos) {
+  const vues = new Set();
+  return promos
+    .map((promo) => ({ ...promo, niveau: comparer(attente, promo) }))
+    .filter((p) => p.niveau && !vues.has(p.cle) && vues.add(p.cle))
+    .sort((a, b) =>
+      (a.niveau === "exact" ? 0 : 1) - (b.niveau === "exact" ? 0 : 1) ||
+      Number(a.aVenir) - Number(b.aVenir) ||
+      (b.reduction ?? 0) - (a.reduction ?? 0));
+}
+
+/** Liste transportable d'un appareil à l'autre, sans compte ni serveur. */
+export function exporter(attentes) {
+  const utile = attentes.map(({ produit, marque, prixMax, enseignes }) => ({ produit, marque, prixMax, enseignes }));
+  const octets = new TextEncoder().encode(JSON.stringify(utile));
+  return btoa(String.fromCharCode(...octets)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function importer(texte) {
+  const code = /liste=([\w-]+)/.exec(texte)?.[1] ?? texte.trim();
+  const octets = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const lignes = JSON.parse(new TextDecoder().decode(octets));
+  if (!Array.isArray(lignes)) throw new Error("liste illisible");
+  return lignes.filter((l) => mots(l?.produit).length).map((l) => ({
+    produit: String(l.produit).slice(0, 80),
+    marque: String(l.marque ?? "").slice(0, 60),
+    prixMax: nombre(l.prixMax),
+    enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => ENSEIGNES.includes(e)) : [],
+  }));
+}
+
+export const memeAttente = (a, b) =>
+  mots(a.produit).join(" ") === mots(b.produit).join(" ") && mots(a.marque).join(" ") === mots(b.marque).join(" ");

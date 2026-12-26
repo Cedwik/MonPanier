@@ -1,0 +1,215 @@
+package be.monpanier.app;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup.LayoutParams;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Constructeurs de vues : tailles, polices et formes communes à tous les écrans. */
+final class Ui {
+    private Ui() {}
+
+    static final Locale BELGE = Locale.forLanguageTag("fr-BE");
+    static final int MARGE = 20;
+    private static final int RAYON = 6;
+
+    static int dp(Context c, float v) {
+        return Math.round(v * c.getResources().getDisplayMetrics().density);
+    }
+
+    static LinearLayout colonne(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout ligne(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout.LayoutParams place(Context c, int largeur, float poids, int haut) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(largeur, LayoutParams.WRAP_CONTENT, poids);
+        p.topMargin = dp(c, haut);
+        return p;
+    }
+
+    static LinearLayout.LayoutParams large(Context c, int haut) {
+        return place(c, LayoutParams.MATCH_PARENT, 0, haut);
+    }
+
+    static TextView texte(Context c, CharSequence s, float sp, int couleur) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(c.getColor(couleur));
+        t.setTypeface(c.getResources().getFont(R.font.texte));
+        return t;
+    }
+
+    static TextView gras(Context c, CharSequence s, float sp, int couleur) {
+        TextView t = texte(c, s, sp, couleur);
+        t.setTypeface(c.getResources().getFont(R.font.texte_gras));
+        return t;
+    }
+
+    static TextView titre(Context c, CharSequence s, float sp) {
+        TextView t = texte(c, s, sp, R.color.texte);
+        t.setTypeface(c.getResources().getFont(R.font.titres));
+        t.setIncludeFontPadding(false);
+        t.setLineSpacing(0, 1);
+        if (Build.VERSION.SDK_INT >= 28) t.setAccessibilityHeading(true);
+        return t;
+    }
+
+    static Button bouton(Context c, String s, boolean principal, View.OnClickListener action) {
+        Button b = new Button(c, null, 0);
+        b.setText(s);
+        b.setTextSize(16);
+        b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        b.setMinHeight(dp(c, 48));
+        b.setPadding(dp(c, 16), 0, dp(c, 16), 0);
+        b.setClickable(true);
+        b.setFocusable(true);
+        Typeface police = c.getResources().getFont(R.font.texte_gras);
+        b.setTypeface(police);
+        b.setTextColor(c.getColor(principal ? R.color.sur_accent : R.color.texte));
+        GradientDrawable forme = new GradientDrawable();
+        forme.setCornerRadius(dp(c, RAYON));
+        if (principal) forme.setColor(c.getColor(R.color.accent));
+        else forme.setStroke(dp(c, 1), c.getColor(R.color.filet));
+        GradientDrawable masque = new GradientDrawable();
+        masque.setCornerRadius(dp(c, RAYON));
+        masque.setColor(0xffffffff);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.onde)), forme, masque));
+        b.setOnClickListener(action);
+        return b;
+    }
+
+    /** Champ avec libellé au-dessus, ajouté à la colonne. */
+    static EditText champ(LinearLayout colonne, String libelle, int type) {
+        Context c = colonne.getContext();
+        TextView t = gras(c, libelle, 16, R.color.texte);
+        EditText e = new EditText(c);
+        e.setId(View.generateViewId());
+        t.setLabelFor(e.getId());
+        e.setTextSize(17);
+        e.setTextColor(c.getColor(R.color.texte));
+        e.setTypeface(c.getResources().getFont(R.font.texte));
+        e.setInputType(type);
+        e.setMinHeight(dp(c, 48));
+        e.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
+        GradientDrawable fond = new GradientDrawable();
+        fond.setCornerRadius(dp(c, RAYON));
+        fond.setColor(c.getColor(R.color.surface));
+        fond.setStroke(dp(c, 1), c.getColor(R.color.filet));
+        e.setBackground(fond);
+        colonne.addView(t, large(c, 16));
+        colonne.addView(e, large(c, 4));
+        return e;
+    }
+
+    static final int TEXTE_COURT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+
+    static TextView erreur(LinearLayout colonne) {
+        TextView t = gras(colonne.getContext(), "", 15, R.color.erreur);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        t.setVisibility(View.GONE);
+        colonne.addView(t, large(colonne.getContext(), 4));
+        return t;
+    }
+
+    static void afficher(TextView erreur, String message) {
+        erreur.setText(message);
+        erreur.setVisibility(message == null ? View.GONE : View.VISIBLE);
+    }
+
+    /** Les conditions de PrijsProfeet demandent la source, avec un lien, sur chaque écran qui montre ses données. */
+    static TextView mentionSource(Activity a) {
+        TextView t = texte(a, "Promotions : PrijsProfeet. Prix à vérifier en magasin.", 14, R.color.second);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(a, 48));
+        t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        t.setOnClickListener(v -> ouvrir(a, "https://www.prijsprofeet.be/"));
+        return t;
+    }
+
+    static void ouvrir(Activity a, String lien) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lien)));
+        } catch (ActivityNotFoundException e) {
+            android.widget.Toast.makeText(a, "Aucun navigateur installé.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Écarte le contenu des barres du système et du clavier. */
+    static void montrer(Activity a, View racine) {
+        int m = dp(a, MARGE);
+        racine.setOnApplyWindowInsetsListener((v, i) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(m + s.left, s.top, m + s.right, s.bottom);
+            } else {
+                v.setPadding(m, i.getSystemWindowInsetTop(), m, i.getSystemWindowInsetBottom());
+            }
+            return i;
+        });
+        racine.setPadding(m, 0, m, 0);
+        a.setContentView(racine);
+    }
+
+    static String euros(double v) {
+        return NumberFormat.getCurrencyInstance(BELGE).format(v);
+    }
+
+    static String date(String iso) {
+        return LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMMM", BELGE));
+    }
+
+    static String periode(Promo p) {
+        List<String> r = new ArrayList<>();
+        if (p.aVenir() && p.debut() != null) r.add("à partir du " + date(p.debut()));
+        if (p.fin() != null) r.add("jusqu'au " + date(p.fin()));
+        return String.join(", ", r);
+    }
+
+    static String avant(Promo p) {
+        List<String> r = new ArrayList<>();
+        if (p.prixAvant() != null) r.add("au lieu de " + euros(p.prixAvant()));
+        if (p.reduction() != null) r.add("−" + p.reduction() + " %");
+        return String.join(", ", r);
+    }
+
+    static String resume(Promo p) {
+        List<String> r = new ArrayList<>();
+        if (p.prix() != null) r.add(p.condition().isEmpty() ? euros(p.prix()) : euros(p.prix()) + " " + p.condition());
+        if (!avant(p).isEmpty()) r.add(avant(p));
+        if (!periode(p).isEmpty()) r.add(periode(p));
+        return r.isEmpty() ? "promotion annoncée" : String.join(", ", r);
+    }
+}

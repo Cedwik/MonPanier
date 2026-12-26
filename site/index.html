@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MonPanier : les promos que vous attendez</title>
+<meta name="description" content="Notez les produits que vous attendez en promotion et voyez où ils le sont dans dix enseignes belges.">
+<meta name="theme-color" content="#173f35">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="entete">
+  <h1>MonPanier</h1>
+  <button type="button" class="discret" id="ouvrir-reglages">Réglages</button>
+</header>
+
+<main>
+  <form id="ajout" class="ajout" autocomplete="off" novalidate>
+    <h2 id="titre-formulaire">Quel produit attendez⁠-⁠vous en promo ?</h2>
+    <div class="champ large">
+      <label for="produit">Produit</label>
+      <input id="produit" name="produit" maxlength="80" aria-describedby="erreur-produit" enterkeyhint="done">
+      <p class="erreur" id="erreur-produit" role="alert"></p>
+    </div>
+    <div class="champ large">
+      <label for="marque">Marque <span>(facultatif, mais plus précis)</span></label>
+      <input id="marque" name="marque" maxlength="60" enterkeyhint="done">
+    </div>
+    <details id="precisions">
+      <summary>Prix maximum et enseignes</summary>
+      <div class="champ">
+        <label for="prix">Prix maximum, en euros</label>
+        <input id="prix" name="prix" inputmode="decimal" aria-describedby="erreur-prix">
+        <p class="erreur" id="erreur-prix" role="alert"></p>
+      </div>
+      <fieldset>
+        <legend>Enseignes <span>(aucune cochée : toutes)</span></legend>
+        <div id="enseignes" class="enseignes"></div>
+      </fieldset>
+    </details>
+    <div class="actions">
+      <button type="submit" class="principal" id="valider">Ajouter</button>
+      <button type="button" class="discret" id="abandonner" hidden>Annuler</button>
+    </div>
+  </form>
+
+  <section aria-labelledby="titre-liste">
+    <div class="tete-liste">
+      <h2 id="titre-liste">Mes produits attendus</h2>
+      <button type="button" class="discret" id="verifier">Vérifier</button>
+    </div>
+    <p id="etat" class="etat" role="status"></p>
+    <ul id="liste" class="rayon"></ul>
+    <p id="vide" class="vide" hidden>Le rayon est vide. Notez un premier produit et son étiquette viendra se poser ici.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a>. Prix indicatifs, à vérifier en magasin.</p>
+</footer>
+
+<dialog id="reglages" aria-labelledby="titre-reglages">
+  <h2 id="titre-reglages">Réglages</h2>
+  <h3>Passer ma liste sur un autre appareil</h3>
+  <p>Votre liste reste dans ce navigateur. Copiez ce lien, puis collez-le dans l'application ou ouvrez-le ailleurs.</p>
+  <button type="button" class="principal" id="copier">Copier le lien</button>
+  <div class="champ large">
+    <label for="recu">Code ou lien reçu</label>
+    <input id="recu" aria-describedby="retour-import">
+  </div>
+  <button type="button" class="discret" id="importer">Ajouter cette liste</button>
+  <p id="retour-import" role="status"></p>
+  <h3>Être averti</h3>
+  <p>Ce site montre les promos quand vous l'ouvrez. L'application Android, elle, vérifie chaque jour et vous envoie une notification.</p>
+  <p class="version" id="version"></p>
+  <button type="button" class="discret" id="fermer">Fermer</button>
+</dialog>
+
+<div id="annonce" class="annonce" role="status" hidden><span></span><button type="button">Annuler</button></div>
+<noscript>MonPanier a besoin de JavaScript pour chercher les promotions.</noscript>
+</body>
+</html>

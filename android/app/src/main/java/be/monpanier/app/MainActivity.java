@@ -1,0 +1,271 @@
+package be.monpanier.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewGroup.LayoutParams;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/** Le rayon : chaque produit attendu est une étiquette, jaune quand la promo est là. */
+public class MainActivity extends Activity {
+    private static final long FRAICHEUR = 6 * 3600_000L;
+    private static final int MAX_VISIBLES = 4;
+
+    private Depot depot;
+    private List<Attente> attentes = new ArrayList<>();
+    private final Etiquettes etiquettes = new Etiquettes();
+    private TextView etat;
+    private Button verifier;
+    private LinearLayout retire;
+    private boolean enCours;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        depot = new Depot(this);
+
+        LinearLayout racine = Ui.colonne(this);
+        LinearLayout entete = Ui.ligne(this);
+        entete.addView(Ui.titre(this, "MonPanier", 32), Ui.place(this, 0, 1, 0));
+        entete.addView(Ui.bouton(this, "Réglages", false,
+                v -> startActivity(new Intent(this, ReglagesActivity.class))));
+        racine.addView(entete, Ui.large(this, 12));
+
+        LinearLayout ligneEtat = Ui.ligne(this);
+        etat = Ui.texte(this, "", 15, R.color.second);
+        etat.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ligneEtat.addView(etat, Ui.place(this, 0, 1, 0));
+        verifier = Ui.bouton(this, "Vérifier", false, v -> verifier(depot.attentes()));
+        ligneEtat.addView(verifier);
+        racine.addView(ligneEtat, Ui.large(this, 12));
+
+        ListView liste = new ListView(this);
+        liste.setDivider(null);
+        liste.setVerticalScrollBarEnabled(false);
+        liste.setDividerHeight(Ui.dp(this, 14));
+        liste.setSelector(android.R.color.transparent);
+        liste.setAdapter(etiquettes);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
+        pl.topMargin = Ui.dp(this, 12);
+        racine.addView(liste, pl);
+
+        TextView vide = Ui.texte(this,
+                "Le rayon est vide. Notez un premier produit et son étiquette viendra se poser ici.", 17, R.color.second);
+        vide.setGravity(Gravity.CENTER);
+        racine.addView(vide, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        liste.setEmptyView(vide);
+
+        retire = Ui.ligne(this);
+        retire.setVisibility(View.GONE);
+        racine.addView(retire, Ui.large(this, 8));
+        racine.addView(Ui.bouton(this, "Ajouter un produit", true,
+                v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.large(this, 8));
+        racine.addView(Ui.mentionSource(this), Ui.large(this, 0));
+        Ui.montrer(this, racine);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        dessiner();
+        ControleService.programmer(this);
+        List<Attente> aLire = new ArrayList<>();
+        for (Attente a : attentes) {
+            Depot.Resultat r = depot.resultat(a.id());
+            if (r == null || r.probleme() || System.currentTimeMillis() - r.quand() > FRAICHEUR) aLire.add(a);
+        }
+        verifier(aLire);
+        // La question n'arrive qu'une fois un produit noté : c'est là que l'alerte a un sens.
+        if (Build.VERSION.SDK_INT >= 33 && !attentes.isEmpty()
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean("question_posee", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("question_posee", true).apply();
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+    }
+
+    private void verifier(List<Attente> cibles) {
+        if (enCours || cibles.isEmpty()) return;
+        enCours = true;
+        dessiner();
+        Controle.lancer(this, cibles, false, complet -> {
+            enCours = false;
+            if (isDestroyed()) return;
+            dessiner();
+            List<Attente> ajoutees = new ArrayList<>();
+            for (Attente a : attentes) if (depot.resultat(a.id()) == null) ajoutees.add(a);
+            verifier(ajoutees);
+        });
+    }
+
+    private int rang(Attente a) {
+        Depot.Resultat r = depot.resultat(a.id());
+        return r == null || r.trouvees().isEmpty() ? 2 : r.trouvees().get(0).niveau().ordinal();
+    }
+
+    private void dessiner() {
+        attentes = depot.attentes();
+        attentes.sort(Comparator.comparingInt(this::rang));
+        verifier.setVisibility(attentes.isEmpty() ? View.GONE : View.VISIBLE);
+        verifier.setEnabled(!enCours);
+        verifier.setAlpha(enCours ? .5f : 1);
+        long plusAncien = Long.MAX_VALUE;
+        for (Attente a : attentes) {
+            Depot.Resultat r = depot.resultat(a.id());
+            if (r != null) plusAncien = Math.min(plusAncien, r.quand());
+        }
+        etat.setText(enCours ? "Lecture des promotions…" : plusAncien == Long.MAX_VALUE ? ""
+                : "Vérifié le " + Instant.ofEpochMilli(plusAncien).atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("d MMMM 'à' HH:mm", Ui.BELGE)));
+        etiquettes.notifyDataSetChanged();
+    }
+
+    private void retirer(Attente a) {
+        List<Attente> liste = depot.attentes();
+        int place = 0;
+        while (place < liste.size() && !liste.get(place).id().equals(a.id())) place++;
+        if (place == liste.size()) return;
+        liste.remove(place);
+        depot.enregistrer(liste);
+        ControleService.programmer(this);
+        dessiner();
+
+        int ancienne = place;
+        retire.removeAllViews();
+        TextView t = Ui.texte(this, "« " + a.produit() + " » retiré", 16, R.color.texte);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        retire.addView(t, Ui.place(this, 0, 1, 0));
+        retire.addView(Ui.bouton(this, "Annuler", false, v -> {
+            List<Attente> actuelle = depot.attentes();
+            actuelle.add(Math.min(ancienne, actuelle.size()), a);
+            depot.enregistrer(actuelle);
+            retire.setVisibility(View.GONE);
+            onResume();
+        }));
+        retire.setVisibility(View.VISIBLE);
+        Runnable cacher = () -> retire.setVisibility(View.GONE);
+        retire.removeCallbacks((Runnable) retire.getTag());
+        retire.setTag(cacher);
+        retire.postDelayed(cacher, 8000);
+    }
+
+    private class Etiquettes extends BaseAdapter {
+        @Override public int getCount() { return attentes.size(); }
+        @Override public Attente getItem(int i) { return attentes.get(i); }
+        @Override public long getItemId(int i) { return i; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int i) { return false; }
+        @Override public View getView(int i, View v, ViewGroup parent) { return etiquette(getItem(i), i % 2 == 1); }
+    }
+
+    private View etiquette(Attente a, boolean paire) {
+        LinearLayout bloc = Ui.colonne(this);
+        bloc.setBackgroundColor(getColor(paire ? R.color.surface_paire : R.color.surface));
+        LinearLayout corps = Ui.colonne(this);
+        int m = Ui.dp(this, 16);
+        corps.setPadding(m, m, m, m);
+        corps.addView(Ui.gras(this, a.produit(), 19, R.color.texte));
+
+        List<String> details = new ArrayList<>();
+        if (!a.marque().isEmpty()) details.add(a.marque());
+        if (a.prixMax() != null) details.add(Ui.euros(a.prixMax()) + " maximum");
+        details.add(a.enseignes().isEmpty() ? "Toutes enseignes" : String.join(", ", a.enseignes()));
+        corps.addView(Ui.texte(this, String.join(", ", details), 16, R.color.second));
+
+        Depot.Resultat r = depot.resultat(a.id());
+        if (r != null) {
+            List<Promo> visibles = r.trouvees().subList(0, Math.min(MAX_VISIBLES, r.trouvees().size()));
+            for (Promo p : visibles) corps.addView(promo(p), Ui.large(this, 12));
+            int reste = r.trouvees().size() - visibles.size();
+            if (reste > 0) {
+                Button plus = Ui.bouton(this, reste == 1 ? "Voir 1 autre offre" : "Voir " + reste + " autres offres",
+                        false, null);
+                plus.setOnClickListener(v -> {
+                    int place = corps.indexOfChild(plus);
+                    corps.removeView(plus);
+                    for (Promo p : r.trouvees().subList(MAX_VISIBLES, r.trouvees().size())) {
+                        corps.addView(promo(p), place++, Ui.large(this, 12));
+                    }
+                });
+                corps.addView(plus, Ui.large(this, 12));
+            }
+            if (r.probleme()) {
+                corps.addView(Ui.texte(this, "PrijsProfeet n'a pas répondu. Vérifiez votre connexion, puis touchez « Vérifier ».",
+                        16, R.color.erreur), Ui.large(this, 8));
+            } else if (r.trouvees().isEmpty()) {
+                corps.addView(Ui.texte(this, "Pas de promo pour le moment.", 16, R.color.second));
+            }
+        }
+
+        LinearLayout outils = Ui.ligne(this);
+        Button modifier = Ui.bouton(this, "Modifier", false, v ->
+                startActivity(new Intent(this, SaisieActivity.class).putExtra("id", a.id())));
+        modifier.setContentDescription("Modifier " + a.produit());
+        Button retirer = Ui.bouton(this, "Retirer", false, v -> retirer(a));
+        retirer.setContentDescription("Retirer " + a.produit());
+        outils.addView(modifier);
+        LinearLayout.LayoutParams ecart = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
+        ecart.setMarginStart(Ui.dp(this, 8));
+        outils.addView(retirer, ecart);
+        corps.addView(outils, Ui.large(this, 12));
+        bloc.addView(corps);
+
+        View rail = new View(this);
+        rail.setBackgroundColor(getColor(R.color.rail));
+        bloc.addView(rail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(this, 7)));
+        return bloc;
+    }
+
+    private View promo(Promo p) {
+        boolean sur = p.niveau() == Promo.Niveau.EXACT;
+        int encre = sur ? R.color.sur_promo : R.color.texte;
+        LinearLayout l = Ui.colonne(this);
+        int m = Ui.dp(this, 14);
+        l.setPadding(m, m, m, m);
+        GradientDrawable fond = new GradientDrawable();
+        float r = Ui.dp(this, 14);
+        fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
+        if (sur) fond.setColor(getColor(R.color.promo));
+        else fond.setStroke(Ui.dp(this, 2), getColor(R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
+        l.setBackground(fond);
+
+        TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), sur ? 52 : 36);
+        if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
+        prix.setTextColor(getColor(encre));
+        l.addView(prix);
+        l.addView(Ui.gras(this, p.enseigne(), 18, encre), Ui.large(this, 4));
+        l.addView(Ui.texte(this, p.quantite().isEmpty() ? p.nom() : p.nom() + ", " + p.quantite().replace(' ', '\u00a0'), 16, encre));
+        if (!p.condition().isEmpty()) l.addView(Ui.gras(this, "Prix " + p.condition(), 16, encre));
+        String avant = Ui.avant(p);
+        if (!avant.isEmpty()) l.addView(Ui.texte(this, avant, 15, encre));
+        String periode = Ui.periode(p);
+        if (!periode.isEmpty()) {
+            l.addView(Ui.texte(this, periode.substring(0, 1).toUpperCase(Ui.BELGE) + periode.substring(1), 16, encre));
+        }
+        if (!sur) l.addView(Ui.gras(this, "Votre produit n'est pas cité mot pour mot : à vérifier.", 16, encre));
+        if (p.lien() != null) {
+            TextView lien = Ui.gras(this, "Voir l'offre", 16, encre);
+            lien.setPaintFlags(lien.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            lien.setMinHeight(Ui.dp(this, 48));
+            lien.setGravity(Gravity.CENTER_VERTICAL);
+            lien.setOnClickListener(v -> Ui.ouvrir(this, p.lien()));
+            l.addView(lien);
+        }
+        return l;
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <color name="fond">#e9eeec</color>
+    <color name="surface">#fbfdfc</color>
+    <color name="surface_paire">#f1f6f3</color>
+    <color name="texte">#14251f</color>
+    <color name="second">#4a5f57</color>
+    <color name="filet">#6d8178</color>
+    <color name="rail">#b4c2bc</color>
+    <color name="accent">#173f35</color>
+    <color name="sur_accent">#ffffff</color>
+    <color name="promo">#ffd21f</color>
+    <color name="sur_promo">#1b1a10</color>
+    <color name="erreur">#a3261b</color>
+    <color name="onde">#33173f35</color>
+</resources>

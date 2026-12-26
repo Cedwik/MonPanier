@@ -1,0 +1,251 @@
+import { ENSEIGNES, exporter, importer, memeAttente, mots } from "./coeur.js";
+import { promosPour } from "./source.js";
+
+const VERSION = { numero: "1.0", date: "26/12/2026" };
+const CLE_LISTE = "monpanier.attentes";
+const CLE_PROMOS = "monpanier.promos";
+const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
+const PEREMPTION = 24 * 3600e3; // conditions de PrijsProfeet : rien d'affiché au-delà de 24 h
+
+const $ = (id) => document.getElementById(id);
+const lire = (cle, defaut) => {
+  try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; }
+};
+const ecrire = (cle, valeur) => localStorage.setItem(cle, JSON.stringify(valeur));
+
+const TITRE_AJOUT = $("titre-formulaire").textContent;
+
+let attentes = lire(CLE_LISTE, []);
+let promos = lire(CLE_PROMOS, {}); // id -> { quand, trouvees } ou { quand, trouvees, probleme }
+let enEdition = null;
+let enCours = false;
+let minuterieAnnonce;
+
+const euros = (v) => v.toLocaleString("fr-BE", { style: "currency", currency: "EUR" });
+const date = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-BE", { day: "numeric", month: "long" });
+
+function el(nom, proprietes = {}, ...enfants) {
+  const n = Object.assign(document.createElement(nom), proprietes);
+  n.append(...enfants.filter((e) => e != null && e !== "" && e !== false));
+  return n;
+}
+
+function resultat(attente) {
+  const r = promos[attente.id];
+  return r && Date.now() - r.quand < PEREMPTION ? r : null;
+}
+
+function enregistrer() {
+  ecrire(CLE_LISTE, attentes);
+  const ids = new Set(attentes.map((a) => a.id));
+  promos = Object.fromEntries(Object.entries(promos).filter(([id]) => ids.has(id)));
+  ecrire(CLE_PROMOS, promos);
+}
+
+function dessinerPromo(p) {
+  const quand = [p.aVenir && p.debut && `à partir du ${date(p.debut)}`, p.fin && `jusqu'au ${date(p.fin)}`]
+    .filter(Boolean).join(", ");
+  const avant = [p.prixAvant != null && `au lieu de ${euros(p.prixAvant)}`, p.reduction && `−${p.reduction} %`]
+    .filter(Boolean).join(", ");
+  return el("li", { className: `promo ${p.niveau}` },
+    el("div", { className: "prix" }, p.prix != null ? euros(p.prix) : "Promo"),
+    el("div", {},
+      el("strong", {}, p.enseigne),
+      el("div", {}, [p.nom, p.quantite].filter(Boolean).join(", ")),
+      p.condition && el("div", { className: "condition" }, `Prix ${p.condition}`),
+      avant && el("div", { className: "avant" }, avant),
+      quand && el("div", {}, quand.charAt(0).toUpperCase() + quand.slice(1)),
+      p.niveau === "possible" && el("div", { className: "doute" }, "Votre produit n'est pas cité mot pour mot : à vérifier."),
+      p.lien && el("a", { href: p.lien, target: "_blank", rel: "noopener" }, "Voir l'offre")));
+}
+
+function dessinerAttente(a) {
+  const r = resultat(a);
+  const details = [
+    a.marque,
+    a.prixMax != null && `${euros(a.prixMax)} maximum`,
+    a.enseignes.length ? a.enseignes.join(", ") : "Toutes enseignes",
+  ].filter(Boolean).join(", ");
+  const li = el("li", {},
+    el("div", { className: "attente" },
+      el("div", {},
+        el("h3", {}, a.produit),
+        el("p", {}, details),
+        r && !r.trouvees.length && !r.probleme && el("p", {}, "Pas de promo pour le moment.")),
+      el("div", { className: "outils" },
+        el("button", { type: "button", className: "discret", ariaLabel: `Modifier ${a.produit}`, onclick: () => modifier(a) }, "Modifier"),
+        el("button", { type: "button", className: "discret", ariaLabel: `Retirer ${a.produit}`, onclick: () => retirer(a) }, "Retirer"))));
+  if (r?.trouvees.length) {
+    const visibles = r.trouvees.slice(0, 4);
+    const ul = el("ul", { className: "promos" }, ...visibles.map(dessinerPromo));
+    li.append(ul);
+    const reste = r.trouvees.slice(4);
+    if (reste.length) {
+      li.append(el("button", {
+        type: "button", className: "discret reste",
+        onclick: (e) => { ul.append(...reste.map(dessinerPromo)); e.target.remove(); },
+      }, reste.length === 1 ? "Voir 1 autre offre" : `Voir ${reste.length} autres offres`));
+    }
+  }
+  if (r?.probleme) li.append(el("p", { className: "probleme" }, r.probleme));
+  return li;
+}
+
+function rang(a) {
+  const premiere = resultat(a)?.trouvees[0];
+  return !premiere ? 2 : premiere.niveau === "exact" ? 0 : 1;
+}
+
+function dessiner() {
+  $("liste").replaceChildren(...[...attentes].sort((a, b) => rang(a) - rang(b)).map(dessinerAttente));
+  $("vide").hidden = attentes.length > 0;
+  $("verifier").hidden = attentes.length === 0;
+  $("verifier").disabled = enCours;
+  const dates = attentes.map((a) => resultat(a)?.quand).filter(Boolean);
+  $("etat").textContent = enCours ? "Lecture des promotions…"
+    : dates.length ? `Vérifié le ${new Date(Math.min(...dates)).toLocaleString("fr-BE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`
+    : "";
+}
+
+async function verifier(cibles) {
+  if (enCours || !cibles.length) return;
+  enCours = true;
+  dessiner();
+  const dejaLues = new Map();
+  // Une à une : la source limite le nombre de demandes par minute.
+  for (const a of cibles) {
+    try {
+      promos[a.id] = { quand: Date.now(), trouvees: await promosPour(a, dejaLues) };
+    } catch {
+      const anciennes = resultat(a);
+      promos[a.id] = {
+        quand: anciennes?.quand ?? Date.now(),
+        trouvees: anciennes?.trouvees ?? [],
+        probleme: navigator.onLine
+          ? "PrijsProfeet n'a pas répondu. Touchez « Vérifier » dans quelques minutes."
+          : "Pas de connexion internet. Touchez « Vérifier » une fois reconnecté.",
+      };
+    }
+  }
+  enCours = false;
+  enregistrer();
+  dessiner();
+  const nouvelles = attentes.filter((a) => !promos[a.id]);
+  if (nouvelles.length) verifier(nouvelles);
+}
+
+function remplir(a) {
+  $("produit").value = a?.produit ?? "";
+  $("marque").value = a?.marque ?? "";
+  $("prix").value = a?.prixMax != null ? String(a.prixMax).replace(".", ",") : "";
+  for (const c of $("enseignes").querySelectorAll("input")) c.checked = a?.enseignes.includes(c.value) ?? false;
+  $("precisions").open = Boolean(a && (a.prixMax != null || a.enseignes.length));
+  enEdition = a?.id ?? null;
+  $("titre-formulaire").textContent = a ? "Modifier ce produit" : TITRE_AJOUT;
+  $("valider").textContent = a ? "Enregistrer" : "Ajouter";
+  $("abandonner").hidden = !a;
+  $("erreur-produit").textContent = $("erreur-prix").textContent = "";
+}
+
+function modifier(a) {
+  remplir(a);
+  $("produit").focus();
+}
+
+function annoncer(texte, annuler) {
+  clearTimeout(minuterieAnnonce);
+  $("annonce").firstElementChild.textContent = texte;
+  $("annonce").lastElementChild.onclick = () => { annuler(); $("annonce").hidden = true; };
+  $("annonce").hidden = false;
+  minuterieAnnonce = setTimeout(() => { $("annonce").hidden = true; }, 8000);
+}
+
+function retirer(a) {
+  const place = attentes.indexOf(a);
+  const trouve = promos[a.id];
+  attentes = attentes.filter((x) => x !== a);
+  if (enEdition === a.id) remplir(null);
+  enregistrer();
+  dessiner();
+  annoncer(`« ${a.produit} » retiré`, () => {
+    attentes.splice(place, 0, a);
+    if (trouve) promos[a.id] = trouve;
+    enregistrer();
+    dessiner();
+  });
+}
+
+function ajouterListe(lignes) {
+  const nouvelles = lignes
+    .filter((l, i) => !attentes.some((a) => memeAttente(a, l)) && lignes.findIndex((x) => memeAttente(x, l)) === i)
+    .map((l) => ({ id: crypto.randomUUID(), ...l }));
+  attentes = [...nouvelles, ...attentes];
+  enregistrer();
+  dessiner();
+  verifier(nouvelles);
+  return nouvelles.length;
+}
+
+$("ajout").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const produit = $("produit").value.trim();
+  const saisiePrix = $("prix").value.trim().replace(",", ".").replace("€", "").trim();
+  const prixMax = saisiePrix ? Number(saisiePrix) : null;
+  $("erreur-produit").textContent = mots(produit).length ? "" : "Écrivez le nom du produit.";
+  const prixFaux = prixMax !== null && !(prixMax > 0);
+  $("erreur-prix").textContent = prixFaux ? "Écrivez un prix, par exemple 1,50." : "";
+  if (!mots(produit).length) return $("produit").focus();
+  if (prixFaux) { $("precisions").open = true; return $("prix").focus(); }
+
+  const saisie = {
+    produit, marque: $("marque").value.trim(), prixMax,
+    enseignes: [...$("enseignes").querySelectorAll("input:checked")].map((c) => c.value),
+  };
+  if (attentes.some((a) => a.id !== enEdition && memeAttente(a, saisie))) {
+    $("erreur-produit").textContent = "Ce produit est déjà dans votre liste.";
+    return $("produit").focus();
+  }
+  // Identifiant neuf même en modification : une vérification déjà lancée ne doit pas s'y appliquer.
+  const cible = { id: crypto.randomUUID(), ...saisie };
+  attentes = enEdition ? attentes.map((a) => (a.id === enEdition ? cible : a)) : [cible, ...attentes];
+  remplir(null);
+  enregistrer();
+  dessiner();
+  verifier([cible]);
+});
+
+$("abandonner").onclick = () => remplir(null);
+$("verifier").onclick = () => verifier(attentes);
+$("ouvrir-reglages").onclick = () => { $("retour-import").textContent = ""; $("reglages").showModal(); };
+$("fermer").onclick = () => $("reglages").close();
+$("copier").onclick = async () => {
+  const lien = `${location.origin}${location.pathname}#liste=${exporter(attentes)}`;
+  try {
+    await navigator.clipboard.writeText(lien);
+    $("retour-import").textContent = "Lien copié.";
+  } catch {
+    $("recu").value = lien;
+    $("recu").select();
+    $("retour-import").textContent = "Copie refusée par le navigateur. Le lien est dans le champ, copiez-le à la main.";
+  }
+};
+$("importer").onclick = () => {
+  try {
+    const n = ajouterListe(importer($("recu").value));
+    $("retour-import").textContent = n ? `Produits ajoutés : ${n}.` : "Ces produits sont déjà dans votre liste.";
+    $("recu").value = "";
+  } catch {
+    $("retour-import").textContent = "Ce lien n'est pas complet. Recopiez-le en entier depuis l'autre appareil.";
+  }
+};
+
+$("enseignes").append(...ENSEIGNES.map((nom) =>
+  el("label", {}, el("input", { type: "checkbox", value: nom }), nom)));
+$("version").textContent = `Version ${VERSION.numero} du ${VERSION.date}`;
+dessiner();
+
+if (location.hash.startsWith("#liste=")) {
+  try { ajouterListe(importer(location.hash)); } catch { $("etat").textContent = "Le lien reçu n'est pas complet."; }
+  history.replaceState(null, "", location.pathname);
+}
+verifier(attentes.filter((a) => !resultat(a) || resultat(a).probleme || Date.now() - resultat(a).quand > FRAICHEUR));

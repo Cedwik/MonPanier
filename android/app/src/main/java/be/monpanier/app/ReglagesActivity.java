@@ -1,0 +1,77 @@
+package be.monpanier.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.List;
+import org.json.JSONException;
+
+public class ReglagesActivity extends Activity {
+    private Depot depot;
+    private TextView etatAlertes;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        depot = new Depot(this);
+        Alerte.creerCanal(this);
+        LinearLayout l = Ui.colonne(this);
+        LinearLayout entete = Ui.ligne(this);
+        entete.addView(Ui.titre(this, "Réglages", 32), Ui.place(this, 0, 1, 0));
+        entete.addView(Ui.bouton(this, "Fermer", false, v -> finish()));
+        l.addView(entete, Ui.large(this, 12));
+
+        l.addView(Ui.gras(this, "Alertes", 19, R.color.texte), Ui.large(this, 24));
+        etatAlertes = Ui.texte(this, "", 16, R.color.second);
+        l.addView(etatAlertes, Ui.large(this, 4));
+        l.addView(Ui.bouton(this, "Régler les notifications", false, v ->
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.large(this, 12));
+
+        l.addView(Ui.gras(this, "Passer ma liste sur un autre appareil", 19, R.color.texte), Ui.large(this, 28));
+        l.addView(Ui.texte(this, "Votre liste reste sur ce téléphone. Envoyez ce code vers l'autre appareil, puis collez-le dans les Réglages du site ou de l'application.",
+                16, R.color.second), Ui.large(this, 4));
+        l.addView(Ui.bouton(this, "Envoyer le code", true, v -> partager()), Ui.large(this, 12));
+        EditText recu = Ui.champ(l, "Code ou lien reçu", android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        TextView retour = Ui.texte(this, "", 16, R.color.texte);
+        retour.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
+        l.addView(Ui.bouton(this, "Ajouter cette liste", false, v -> {
+            try {
+                int n = depot.ajouter(Coeur.importer(recu.getText().toString())).size();
+                retour.setText(n == 0 ? "Ces produits sont déjà dans votre liste." : "Produits ajoutés : " + n + ".");
+                recu.setText("");
+            } catch (JSONException e) {
+                retour.setText("Ce code n'est pas complet. Recopiez-le en entier depuis l'autre appareil.");
+            }
+        }), Ui.large(this, 12));
+        l.addView(retour, Ui.large(this, 8));
+        l.addView(Ui.texte(this, "Version " + BuildConfig.VERSION_NAME + " du " + BuildConfig.DATE_VERSION, 15,
+                R.color.second), Ui.large(this, 28));
+
+        ScrollView s = new ScrollView(this);
+        s.addView(l);
+        Ui.montrer(this, s);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        etatAlertes.setText(Alerte.permise(this)
+                ? "Actives. Vos produits sont vérifiés environ deux fois par jour, même application fermée."
+                : "Bloquées. Autorisez les notifications pour être averti d'une promo.");
+    }
+
+    private void partager() {
+        List<Attente> attentes = depot.attentes();
+        try {
+            startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "liste=" + Coeur.exporter(attentes)), "Envoyer ma liste"));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

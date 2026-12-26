@@ -1,0 +1,39 @@
+{
+  "comparer": [
+    {"quoi": "nom complet avec bio", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti n.12 Biologici 500 g", "enseigne": "Delhaize", "prix": 1.5}, "attendu": "exact"},
+    {"quoi": "annonce générale de la marque", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Pasta of Gnocchi di patate", "enseigne": "Intermarché", "prix": 0.97}, "attendu": "possible"},
+    {"quoi": "version non bio", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti 12", "enseigne": "Spar", "prix": 1.45}, "attendu": "possible"},
+    {"quoi": "autre forme de pâtes", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Penne rigate", "enseigne": "Spar", "prix": 1.45}, "attendu": null},
+    {"quoi": "autre produit de la marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Pesto rosso", "enseigne": "Spar", "prix": 2}, "attendu": null},
+    {"quoi": "autre marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "Barilla Spaghetti", "enseigne": "Spar", "prix": 1}, "attendu": null},
+    {"quoi": "marque dans son propre champ", "attente": {"produit": "Café moulu", "marque": "Douwe Egberts"}, "promo": {"nom": "Gemalen koffie moulu", "marque": "Douwe Egberts", "enseigne": "Colruyt", "prix": 5}, "attendu": "exact"},
+    {"quoi": "café en grains", "attente": {"produit": "Café en grains"}, "promo": {"nom": "Koffie bonen Espresso", "enseigne": "Lidl", "prix": 9}, "attendu": "exact"},
+    {"quoi": "français vers néerlandais", "attente": {"produit": "lait entier"}, "promo": {"nom": "Volle melk 1 L", "enseigne": "Aldi", "prix": 1}, "attendu": "exact"},
+    {"quoi": "mot composé", "attente": {"produit": "fromage"}, "promo": {"nom": "Schapenkaas", "enseigne": "Aldi", "prix": 3}, "attendu": "exact"},
+    {"quoi": "faux ami", "attente": {"produit": "fromage"}, "promo": {"nom": "Pindakaas crunchy", "enseigne": "Aldi", "prix": 3}, "attendu": null},
+    {"quoi": "huile d'olive", "attente": {"produit": "Huile d'olive"}, "promo": {"nom": "Olijfolie extra vierge", "enseigne": "Lidl", "prix": 6}, "attendu": "exact"},
+    {"quoi": "étiquette bio de la source", "attente": {"produit": "riz bio"}, "promo": {"nom": "Basmati rijst", "bio": true, "enseigne": "Lidl", "prix": 2}, "attendu": "exact"},
+    {"quoi": "sans marque, bio absent", "attente": {"produit": "riz bio"}, "promo": {"nom": "Basmati rijst", "enseigne": "Lidl", "prix": 2}, "attendu": "possible"},
+    {"quoi": "trop cher", "attente": {"produit": "riz", "prixMax": 1.5}, "promo": {"nom": "Rijst", "enseigne": "Lidl", "prix": 2}, "attendu": null},
+    {"quoi": "prix au centime près", "attente": {"produit": "riz", "prixMax": 2}, "promo": {"nom": "Rijst", "enseigne": "Lidl", "prix": 2}, "attendu": "exact"},
+    {"quoi": "autre enseigne", "attente": {"produit": "riz", "enseignes": ["Colruyt"]}, "promo": {"nom": "Rijst", "enseigne": "Lidl", "prix": 2}, "attendu": null},
+    {"quoi": "clé d'enseigne de la source", "attente": {"produit": "riz", "enseignes": ["Albert Heijn"]}, "promo": {"nom": "Rijst", "enseigne": "albert_heijn", "prix": 2}, "attendu": "exact"},
+    {"quoi": "clé belge de la source", "attente": {"produit": "riz", "enseignes": ["Albert Heijn"]}, "promo": {"nom": "Rijst", "enseigne": "albert_heijn_be", "prix": 2}, "attendu": "exact"},
+    {"quoi": "demi-écrémé n'est pas entier", "attente": {"produit": "lait entier"}, "promo": {"nom": "Halfvolle melk", "enseigne": "Aldi", "prix": 1}, "attendu": null}
+  ],
+  "requetes": [
+    {"attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "attendu": ["de cecco"]},
+    {"attente": {"produit": "Lait entier bio"}, "attendu": ["lait entier", "melk volle"]},
+    {"attente": {"produit": "Nutella"}, "attendu": ["nutella"]}
+  ],
+  "lire": [
+    {"quoi": "promotion en cours", "brut": {"product_id": "x1", "name": "A", "retailer": "albert_heijn", "price": 0.97, "original_price": 1.95, "promotion_status": "active", "valid_until": "2026-12-31T23:59:59"}, "attendu": {"enseigne": "Albert Heijn", "reduction": 50, "aVenir": false, "cle": "x1|2026-12-31"}},
+    {"quoi": "promotion à venir", "brut": {"product_id": "x2", "name": "A", "retailer": "spar", "price": 1, "promotion_status": "upcoming", "valid_from": "2026-12-30", "valid_until": "2027-01-05"}, "attendu": {"enseigne": "Spar", "reduction": null, "aVenir": true, "cle": "x2|2027-01-05"}},
+    {"quoi": "promotion finie", "brut": {"product_id": "x3", "name": "A", "retailer": "spar", "price": 1, "promotion_status": "active", "valid_until": "2026-12-25"}, "attendu": null},
+    {"quoi": "finit aujourd'hui", "brut": {"product_id": "x4", "name": "A", "retailer": "lidl", "price": 1, "promotion_status": "active", "valid_until": "2026-12-26"}, "attendu": {"enseigne": "Lidl", "reduction": null, "aVenir": false, "cle": "x4|2026-12-26"}},
+    {"quoi": "statut expiré", "brut": {"product_id": "x5", "name": "A", "retailer": "lidl", "price": 1, "promotion_status": "expired"}, "attendu": null},
+    {"quoi": "lot avec carte, identifiant stable", "brut": {"product_id": "y_2026-12-26", "base_product_id": "y", "name": "A", "retailer": "aldi_be", "price": 0.97, "promotion_status": "active", "multi_buy_quantity": 4, "card_required": "Xtra"}, "attendu": {"enseigne": "Aldi", "reduction": null, "aVenir": false, "cle": "y|", "condition": "par pièce, pour 4 achetés, avec la carte Xtra"}},
+    {"quoi": "un acheté, un gratuit", "brut": {"base_product_id": "z", "name": "A", "retailer": "jumbo_be", "price": 1, "promotion_status": "active", "promotion_type": "one_plus_one", "multi_buy_quantity": null}, "attendu": {"enseigne": "Jumbo", "reduction": null, "aVenir": false, "cle": "z|", "condition": "par pièce, pour 2 achetés"}},
+    {"quoi": "prix normal sans statut", "brut": {"product_id": "x6", "name": "A", "retailer": "lidl", "price": 1}, "attendu": null}
+  ]
+}

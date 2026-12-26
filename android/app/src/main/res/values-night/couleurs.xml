@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <color name="fond">#101a17</color>
+    <color name="surface">#1b2824</color>
+    <color name="surface_paire">#21302b</color>
+    <color name="texte">#e8f0ec</color>
+    <color name="second">#a9bbb4</color>
+    <color name="filet">#789088</color>
+    <color name="rail">#3d4f48</color>
+    <color name="accent">#a9dcc8</color>
+    <color name="sur_accent">#0e211b</color>
+    <color name="erreur">#ffb1a6</color>
+    <color name="onde">#33a9dcc8</color>
+</resources>

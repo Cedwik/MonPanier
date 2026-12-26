@@ -1,0 +1,47 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace = "be.monpanier.app"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "be.monpanier.app"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+        buildConfigField "String", "DATE_VERSION", '"26/12/2026"'
+    }
+    testOptions { unitTests { includeAndroidResources = true } }
+    buildFeatures { buildConfig = true }
+
+    // La clé de signature reste hors du dépôt : sans elle, l'APK « release » est produit non signé.
+    def cle = System.getenv("MONPANIER_KEYSTORE")
+    if (cle) {
+        signingConfigs {
+            publication {
+                storeFile = file(cle)
+                storePassword = System.getenv("MONPANIER_KEYSTORE_PASSWORD")
+                keyAlias = "monpanier"
+                keyPassword = System.getenv("MONPANIER_KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes { release { signingConfig = signingConfigs.publication } }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// Les cas de correspondance sont partagés avec le site.
+tasks.withType(Test).configureEach {
+    inputs.file(rootProject.file("../tests/cas.json"))
+    systemProperty "cas", rootProject.file("../tests/cas.json").path
+    if (System.getProperty("captures")) systemProperty "captures", System.getProperty("captures")
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.16"
+}

@@ -1,0 +1,148 @@
+package be.monpanier.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.List;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+/** Ouvre chaque écran avec de vraies vues. Avec -Dcaptures=dossier, enregistre aussi des images. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, qualifiers = "fr-w392dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class EcransTest {
+    private static final String FIN = "2099-12-31";
+    private Context c;
+    private Depot depot;
+    private final Attente pates = new Attente("a", "Spaghetti n° 12 bio", "De Cecco", null, List.of());
+    private final Attente cafe = new Attente("b", "Café moulu", "", 6.0, List.of("Colruyt", "Delhaize"));
+    private final Attente lessive = new Attente("c", "Lessive", "", null, List.of());
+
+    private static Promo promo(String cle, String nom, String enseigne, double prix, double avant, Promo.Niveau n) {
+        return new Promo(cle + "|" + FIN, nom, "", enseigne, prix, avant, 50, null, FIN, false, false, "500 g",
+                "par pièce, pour 2 achetés", null, n);
+    }
+
+    @Before public void preparer() {
+        c = RuntimeEnvironment.getApplication();
+        depot = new Depot(c);
+        depot.enregistrer(List.of(lessive, pates, cafe));
+        long t = System.currentTimeMillis();
+        depot.noter("a", new Depot.Resultat(t, List.of(
+                promo("1", "De Cecco Pasta of Gnocchi di patate", "Intermarché", .97, 1.95, Promo.Niveau.POSSIBLE)), false));
+        depot.noter("b", new Depot.Resultat(t, List.of(
+                promo("2", "Koffie Dessert gemalen", "Colruyt", 5.49, 10.98, Promo.Niveau.EXACT)), false));
+        depot.noter("c", new Depot.Resultat(t, List.of(), false));
+    }
+
+    private static void textes(View v, StringBuilder s) {
+        if (v instanceof TextView t && v.getVisibility() == View.VISIBLE) s.append(t.getText()).append('\n');
+        if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) textes(g.getChildAt(i), s);
+    }
+
+    private static <T extends TextView> T trouver(View v, Class<T> type, String texte) {
+        if (type.isInstance(v) && ((TextView) v).getText().toString().equals(texte)) return type.cast(v);
+        if (v instanceof ViewGroup g) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                T r = trouver(g.getChildAt(i), type, texte);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    private static String montrer(Activity a, String nom) throws Exception {
+        View v = a.getWindow().getDecorView();
+        String dossier = System.getProperty("captures");
+        if (dossier != null) {
+            Bitmap image = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+            v.draw(new Canvas(image));
+            try (FileOutputStream f = new FileOutputStream(new File(dossier, nom + ".png"))) {
+                image.compress(Bitmap.CompressFormat.PNG, 100, f);
+            }
+        }
+        StringBuilder s = new StringBuilder();
+        textes(v, s);
+        return s.toString();
+    }
+
+    @Test public void listeLesPromosSuresDAbord() throws Exception {
+        String t = montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste");
+        assertTrue(t, t.contains("Café moulu") && t.indexOf("Café moulu") < t.indexOf("Spaghetti"));
+        assertTrue(t, t.contains("à vérifier") && t.contains("PrijsProfeet"));
+    }
+
+    @Test @Config(qualifiers = "+night") public void listeEnSombre() throws Exception {
+        montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-sombre");
+    }
+
+    @Test public void retirerPuisAnnuler() {
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        View v = a.getWindow().getDecorView();
+        trouver(v, TextView.class, "Retirer").performClick();
+        assertEquals(2, depot.attentes().size());
+        trouver(v, TextView.class, "Annuler").performClick();
+        assertEquals(List.of("c", "a", "b"), depot.attentes().stream().map(Attente::id).toList());
+    }
+
+    @Test public void saisieRefuseLeVideEtLeDoublonPuisAjoute() throws Exception {
+        Activity a = Robolectric.buildActivity(SaisieActivity.class).setup().get();
+        View v = a.getWindow().getDecorView();
+        TextView ajouter = trouver(v, TextView.class, "Ajouter");
+        ajouter.performClick();
+        assertTrue(montrer(a, "saisie").contains("Écrivez le nom du produit."));
+        EditText produit = trouver(v, EditText.class, "");
+        produit.setText("lessive");
+        ajouter.performClick();
+        assertFalse(a.isFinishing());
+        produit.setText("Riz");
+        ajouter.performClick();
+        assertTrue(a.isFinishing());
+        assertEquals("Riz", depot.attentes().get(0).produit());
+    }
+
+    @Test public void modifierGardeLaPlace() {
+        Activity a = Robolectric.buildActivity(SaisieActivity.class, new Intent().putExtra("id", "b")).setup().get();
+        trouver(a.getWindow().getDecorView(), TextView.class, "Enregistrer").performClick();
+        Attente r = depot.attentes().get(2);
+        assertEquals("Café moulu", r.produit());
+        assertEquals(List.of("Colruyt", "Delhaize"), r.enseignes());
+    }
+
+    @Test public void reglages() throws Exception {
+        assertTrue(montrer(Robolectric.buildActivity(ReglagesActivity.class).setup().get(), "reglages").contains("Version "));
+    }
+
+    @Test public void uneAlerteParPromo() {
+        List<Promo> promos = depot.resultat("b").trouvees();
+        assertEquals(1, depot.nouvelles(cafe, promos).size());
+        assertEquals(0, depot.nouvelles(cafe, promos).size());
+        Alerte.envoyer(c, cafe, promos);
+        Notification n = Shadows.shadowOf(c.getSystemService(NotificationManager.class)).getAllNotifications().get(0);
+        assertEquals("Café moulu en promo chez Colruyt", n.extras.getString(Notification.EXTRA_TITLE));
+        assertNotNull(n.contentIntent);
+    }
+}

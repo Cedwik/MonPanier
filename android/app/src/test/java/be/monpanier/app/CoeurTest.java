@@ -1,0 +1,72 @@
+package be.monpanier.app;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class CoeurTest {
+    private static final String JOUR = "2026-12-26";
+
+    private static List<JSONObject> cas(String nom) throws Exception {
+        String texte = new String(Files.readAllBytes(Paths.get(System.getProperty("cas"))), StandardCharsets.UTF_8);
+        JSONArray t = new JSONObject(texte).getJSONArray(nom);
+        List<JSONObject> r = new ArrayList<>();
+        for (int i = 0; i < t.length(); i++) r.add(t.getJSONObject(i));
+        return r;
+    }
+
+    @Test public void comparer() throws Exception {
+        for (JSONObject c : cas("comparer")) {
+            JSONObject p = c.getJSONObject("promo");
+            Promo promo = new Promo("x", p.getString("nom"), p.optString("marque"), p.getString("enseigne"),
+                    p.getDouble("prix"), null, null, null, null, false, p.optBoolean("bio"), "", "", null, null);
+            Promo.Niveau n = Coeur.comparer(Coeur.depuisJson(c.getJSONObject("attente")), promo);
+            assertEquals(c.getString("quoi"), c.isNull("attendu") ? null : c.getString("attendu"),
+                    n == null ? null : n.name().toLowerCase());
+        }
+    }
+
+    @Test public void requetes() throws Exception {
+        for (JSONObject c : cas("requetes")) {
+            assertEquals(c.getJSONArray("attendu").toString(),
+                    new JSONArray(Coeur.requetes(Coeur.depuisJson(c.getJSONObject("attente")))).toString());
+        }
+    }
+
+    @Test public void lire() throws Exception {
+        for (JSONObject c : cas("lire")) {
+            Promo p = Coeur.lirePromo(c.getJSONObject("brut"), JOUR);
+            if (c.isNull("attendu")) { assertNull(c.getString("quoi"), p); continue; }
+            JSONObject a = c.getJSONObject("attendu");
+            assertNotNull(c.getString("quoi"), p);
+            assertEquals(a.getString("cle"), p.cle());
+            assertEquals(a.getString("enseigne"), p.enseigne());
+            assertEquals(a.optString("condition"), p.condition());
+            assertEquals(a.getBoolean("aVenir"), p.aVenir());
+            assertEquals(a.isNull("reduction") ? null : (Integer) a.getInt("reduction"), p.reduction());
+        }
+    }
+
+    @Test public void lienDuSite() throws Exception {
+        // Lien produit par site/coeur.js.
+        List<Attente> r = Coeur.importer("https://exemple.be/#liste=W3sicHJvZHVpdCI6IlDDonRlcyBuwrAgMTIgxZN1ZiIsIm1hcnF1ZSI6IkRlIENlY2NvIiwicHJpeE1heCI6MS41LCJlbnNlaWduZXMiOlsiSW50ZXJtYXJjaMOpIl19XQ");
+        assertEquals("Pâtes n° 12 œuf", r.get(0).produit());
+        assertEquals(Double.valueOf(1.5), r.get(0).prixMax());
+        assertEquals(List.of("Intermarché"), r.get(0).enseignes());
+        assertEquals(r.get(0).produit(), Coeur.importer(Coeur.exporter(r)).get(0).produit());
+    }
+}

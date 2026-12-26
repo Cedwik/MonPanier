@@ -1,0 +1,38 @@
+# MonPanier
+
+Notez les produits que vous attendez en promotion. MonPanier cherche dans dix enseignes belges
+(Albert Heijn, Aldi, Bio-Planet, Carrefour, Colruyt, Delhaize, Intermarché, Jumbo, Lidl, Spar)
+et montre où ils sont en promo.
+
+- `site/` : le site, sans étape de compilation. Il cherche les promos quand on l'ouvre.
+- `serveur.js` et `wrangler.jsonc` : son hébergement sur Cloudflare Workers. PrijsProfeet refuse les appels d'une page web, ce relais les fait à sa place.
+- `android/` : l'application, en Java. Elle vérifie environ deux fois par jour et envoie une notification.
+- `tests/cas.json` : les règles de correspondance, vérifiées à l'identique sur le site et dans l'application.
+
+La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la copie d'un appareil à l'autre.
+
+## Une étiquette jaune ou en pointillés
+
+- **Jaune** : tous les mots du produit sont dans l'annonce.
+- **Pointillés** : la marque correspond, mais l'annonce est générale (« pasta De Cecco ») ou ne cite pas un détail comme « bio ». À vérifier en magasin.
+
+## Source des promotions
+
+[PrijsProfeet](https://www.prijsprofeet.be/), accès public et sans clé. Ses conditions demandent de :
+
+- citer PrijsProfeet, avec un lien, sur chaque écran qui montre ses données ;
+- ne pas garder un prix affiché plus de 24 heures ;
+- ne jamais publier ses données dans ce dépôt ni dans une autre API.
+
+## Travailler dessus
+
+```
+node --test                                   # règles de correspondance
+npx wrangler dev                              # le site et son relais, sur http://localhost:8787
+cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+Pour un APK signé : `MONPANIER_KEYSTORE=… MONPANIER_KEYSTORE_PASSWORD=… ./gradlew assembleRelease`.
+La clé ne doit jamais entrer dans le dépôt, et il faut toujours la même pour que les mises à jour s'installent.
+
+Police : Sofia Sans, licence OFL (`site/polices/LICENCE-OFL.txt`).
