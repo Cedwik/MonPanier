@@ -39,6 +39,14 @@ label, legend, summary { font-weight: 700; }
 label span, legend span { font-weight: 400; color: var(--second); }
 .champ input { display: block; width: 100%; min-height: 48px; margin-top: .3rem; padding: 0 .8rem; font: inherit;
   color: var(--texte); background: var(--surface); border: 1px solid var(--filet); border-radius: 6px; }
+.choix { position: relative; }
+.choix ul { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto; margin: 0; padding: 0; list-style: none; max-height: 20rem;
+  overflow-y: auto; background: var(--surface); border: 1px solid var(--filet); border-radius: 6px; box-shadow: 0 8px 20px rgb(8 18 14 / .22); }
+.choix li { min-height: 48px; padding: .4rem .8rem; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; cursor: pointer; }
+.choix li:nth-child(even) { background: var(--surface-paire); }
+.choix li span { color: var(--second); font-size: .95rem; }
+.choix li[aria-selected="true"], .choix li:hover { background: var(--accent); color: var(--sur-accent); }
+.choix li[aria-selected="true"] span, .choix li:hover span { color: inherit; }
 .erreur { color: var(--erreur); font-weight: 700; }
 .erreur:empty { display: none; }
 summary { min-height: 48px; display: list-item; align-content: center; cursor: pointer; }

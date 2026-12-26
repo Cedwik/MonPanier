@@ -6,6 +6,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.method.DigitsKeyListener;
 import android.view.ViewGroup.LayoutParams;
+import android.widget.AutoCompleteTextView;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -20,7 +21,8 @@ public class SaisieActivity extends Activity {
     private Depot depot;
     private Attente ancienne;
     private EditText produit;
-    private EditText marque;
+    private AutoCompleteTextView marque;
+    private String marqueProposee = "";
     private EditText prix;
     private TextView erreurProduit;
     private TextView erreurPrix;
@@ -35,10 +37,19 @@ public class SaisieActivity extends Activity {
         LinearLayout champs = Ui.colonne(this);
         champs.addView(Ui.titre(this, ancienne == null ? "Quel produit attendez\u2060-\u2060vous en promo\u00a0?"
                 : "Modifier ce produit", 36), Ui.large(this, 16));
-        produit = Ui.champ(champs, "Produit", Ui.TEXTE_COURT);
+        AutoCompleteTextView choixProduit = Ui.champAvecChoix(champs, "Produit", new ChoixAdapter(this, c -> c.produits));
+        produit = choixProduit;
         produit.setFilters(new InputFilter[] {new InputFilter.LengthFilter(80)});
         erreurProduit = Ui.erreur(champs);
-        marque = Ui.champ(champs, "Marque (facultatif, mais plus précis)", Ui.TEXTE_COURT);
+        marque = Ui.champAvecChoix(champs, "Marque (facultatif, mais plus précis)", new ChoixAdapter(this, c -> c.marques));
+        choixProduit.setOnItemClickListener((liste, v, i, n) -> {
+            String m = ((Catalogue.Ligne) liste.getItemAtPosition(i)).marque();
+            // Une marque tapée à la main reste ; celle d'un choix précédent est remplacée.
+            if (!m.isEmpty() || marque.getText().toString().equals(marqueProposee)) {
+                marque.setText(m, false);
+                marqueProposee = m;
+            }
+        });
         marque.setFilters(new InputFilter[] {new InputFilter.LengthFilter(60)});
         prix = Ui.champ(champs, "Prix maximum, en euros (facultatif)",
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -59,8 +70,8 @@ public class SaisieActivity extends Activity {
             champs.addView(ligne);
         }
         if (ancienne != null && b == null) {
-            produit.setText(ancienne.produit());
-            marque.setText(ancienne.marque());
+            choixProduit.setText(ancienne.produit(), false);
+            marque.setText(ancienne.marque(), false);
             if (ancienne.prixMax() != null) prix.setText(String.valueOf(ancienne.prixMax()).replace('.', ','));
             for (CheckBox c : enseignes) c.setChecked(ancienne.enseignes().contains(c.getText().toString()));
         }

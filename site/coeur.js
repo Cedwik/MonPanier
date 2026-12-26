@@ -8,7 +8,7 @@ const MOTS_VIDES = new Set(
 // Les folders belges sont surtout en néerlandais : chaque ligne réunit des mots équivalents.
 const EQUIVALENTS = [
   "bio biologique biologisch biologische biologici biologico organic",
-  "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
+  "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "peche peches perzik perziken peach", "citron citroen lemon", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
   "huile olie", "olive olives olijf olijven olijfolie", "riz rijst", "pain brood",
   "oeuf oeufs ei eieren", "poulet kip kipfilet", "jambon ham", "saumon zalm", "thon tonijn",
   "biere bier", "vin wijn", "eau water", "sucre suiker", "farine bloem", "chocolat chocolade",
@@ -85,7 +85,10 @@ export function comparer(attente, promo) {
   const annonceGenerale = nom.some((n) => MOTS_DE_GAMME.has(n));
   const memeFamille = importants.every((m) =>
     FAMILLES.some(([famille, membres]) => membres.has(m) && present(famille, nom)));
-  return annonceGenerale || memeFamille ? "possible" : null;
+  // Un nom choisi dans la liste est plus long que celui d'un folder : la moitié des mots suffit pour signaler.
+  const total = demandes.filter((m) => !estNuance(m)).length;
+  const moitie = importants.length * 2 <= total;
+  return annonceGenerale || memeFamille || moitie ? "possible" : null;
 }
 
 /** Textes à envoyer à la recherche : la marque si elle est connue, sinon le produit (français puis néerlandais). */
@@ -104,7 +107,7 @@ const PREMIER_MOT_NL = new Set((
   "biologisch pasta melk boter kaas koffie thee olie olijf rijst brood eieren kip ham zalm tonijn bier wijn " +
   "water suiker bloem chocolade yoghurt room appel banaan tomaat aardappel frieten luiers wasmiddel " +
   "afwasmiddel shampoo tandpasta toiletpapier ijs koekjes sap confituur honing vlees gehakt garnalen " +
-  "groenten aardbeien volkoren volle bonen gemalen").split(" "));
+  "groenten aardbeien volkoren volle bonen gemalen perzik citroen").split(" "));
 const NEERLANDAIS = new Map(EQUIVALENTS.map((g) => [g, g.find((m) => PREMIER_MOT_NL.has(m)) ?? g[0]]));
 
 const nombre = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -163,6 +166,29 @@ export function trouver(attente, promos) {
       (a.niveau === "exact" ? 0 : 1) - (b.niveau === "exact" ? 0 : 1) ||
       Number(a.aVenir) - Number(b.aVenir) ||
       (b.reduction ?? 0) - (a.reduction ?? 0));
+}
+
+/** Prépare le catalogue ([produit, marque] du plus courant au plus rare) pour une recherche à chaque lettre. */
+export function indexer(catalogue) {
+  return catalogue.map(([produit, marque]) => {
+    const nom = normaliser(produit);
+    return { produit, marque, nom, mots: `${nom} ${normaliser(marque)}`.trim().split(" ") };
+  });
+}
+
+/** Entrées dont un mot commence par chacun des mots tapés, dans n'importe quel ordre. */
+export function suggerer(index, saisie, limite = 8) {
+  const cherche = normaliser(saisie);
+  if (cherche.length < 2) return [];
+  const debuts = cherche.split(" ");
+  const trouves = index.filter((l) => debuts.every((d) => l.mots.some((m) => m.startsWith(d))));
+  const enTete = trouves.filter((l) => l.nom.startsWith(cherche));
+  return [...new Set([...enTete, ...trouves])].slice(0, limite);
+}
+
+/** Les marques du catalogue, sous la même forme, pour le champ Marque. */
+export function marquesDe(catalogue) {
+  return indexer([...new Set(catalogue.map(([, marque]) => marque))].filter(Boolean).map((m) => [m, ""]));
 }
 
 /** Liste transportable d'un appareil à l'autre, sans compte ni serveur. */

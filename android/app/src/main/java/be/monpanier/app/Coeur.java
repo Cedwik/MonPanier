@@ -36,7 +36,7 @@ final class Coeur {
     static {
         for (String ligne : new String[] {
                 "bio biologique biologisch biologische biologici biologico organic",
-                "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
+                "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "peche peches perzik perziken peach", "citron citroen lemon", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
                 "huile olie", "olive olives olijf olijven olijfolie", "riz rijst", "pain brood",
                 "oeuf oeufs ei eieren", "poulet kip kipfilet", "jambon ham", "saumon zalm", "thon tonijn",
                 "biere bier", "vin wijn", "eau water", "sucre suiker", "farine bloem", "chocolat chocolade",
@@ -53,7 +53,7 @@ final class Coeur {
             "biologisch pasta melk boter kaas koffie thee olie olijf rijst brood eieren kip ham zalm tonijn bier wijn "
             + "water suiker bloem chocolade yoghurt room appel banaan tomaat aardappel frieten luiers wasmiddel "
             + "afwasmiddel shampoo tandpasta toiletpapier ijs koekjes sap confituur honing vlees gehakt garnalen "
-            + "groenten aardbeien volkoren volle bonen gemalen");
+            + "groenten aardbeien volkoren volle bonen gemalen perzik citroen");
 
     // Un folder annonce souvent « pasta De Cecco » sans citer chaque forme de pâtes.
     private static final Set<String> FORMES_DE_PATES = ensemble("spaghetti penne fusilli rigatoni tagliatelle "
@@ -118,7 +118,12 @@ final class Coeur {
             if (nom.stream().noneMatch(n -> singulier(n).equals(singulier(m)))) return null;
         }
         List<String> absents = new ArrayList<>();
-        for (String m : mots(a.produit())) if (!marque.contains(m) && !present(m, nom)) absents.add(m);
+        int importants = 0;
+        for (String m : mots(a.produit())) {
+            if (marque.contains(m)) continue;
+            if (!estNuance(m)) importants++;
+            if (!present(m, nom)) absents.add(m);
+        }
         if (absents.isEmpty()) return Promo.Niveau.EXACT;
 
         absents.removeIf(Coeur::estNuance);
@@ -126,7 +131,9 @@ final class Coeur {
         if (marque.isEmpty()) return null;
         boolean annonceGenerale = nom.stream().anyMatch(MOTS_DE_GAMME::contains);
         boolean memeFamille = FORMES_DE_PATES.containsAll(absents) && present("pasta", nom);
-        return annonceGenerale || memeFamille ? Promo.Niveau.POSSIBLE : null;
+        // Un nom choisi dans la liste est plus long que celui d'un folder : la moitié des mots suffit pour signaler.
+        boolean moitie = absents.size() * 2 <= importants;
+        return annonceGenerale || memeFamille || moitie ? Promo.Niveau.POSSIBLE : null;
     }
 
     /** Textes à chercher : la marque si elle est connue, sinon le produit, en français puis en néerlandais. */

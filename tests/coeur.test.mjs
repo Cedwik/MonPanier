@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { comparer, exporter, importer, lirePromo, requetes, trouver } from "../site/coeur.js";
+import { comparer, exporter, importer, indexer, lirePromo, requetes, suggerer, trouver } from "../site/coeur.js";
 
 const cas = JSON.parse(readFileSync(new URL("./cas.json", import.meta.url)));
 
@@ -10,6 +10,10 @@ for (const c of cas.comparer) {
 }
 for (const c of cas.requetes) {
   test(`requetes : ${c.attente.produit}`, () => assert.deepEqual(requetes(c.attente), c.attendu));
+}
+for (const c of cas.suggerer) {
+  test(`suggerer : ${c.saisie}`, () =>
+    assert.deepEqual(suggerer(indexer(cas.catalogue), c.saisie).map((l) => l.produit), c.attendu));
 }
 for (const c of cas.lire) {
   test(`lire : ${c.quoi}`, () => {

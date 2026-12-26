@@ -22,12 +22,20 @@
     <h2 id="titre-formulaire">Quel produit attendez⁠-⁠vous en promo ?</h2>
     <div class="champ large">
       <label for="produit">Produit</label>
-      <input id="produit" name="produit" maxlength="80" aria-describedby="erreur-produit" enterkeyhint="done">
+      <div class="choix">
+        <input id="produit" name="produit" maxlength="80" aria-describedby="erreur-produit" enterkeyhint="done"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choix-produit">
+        <ul id="choix-produit" role="listbox" aria-label="Produits proposés" hidden></ul>
+      </div>
       <p class="erreur" id="erreur-produit" role="alert"></p>
     </div>
     <div class="champ large">
       <label for="marque">Marque <span>(facultatif, mais plus précis)</span></label>
-      <input id="marque" name="marque" maxlength="60" enterkeyhint="done">
+      <div class="choix">
+        <input id="marque" name="marque" maxlength="60" enterkeyhint="done"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choix-marque">
+        <ul id="choix-marque" role="listbox" aria-label="Marques proposées" hidden></ul>
+      </div>
     </div>
     <details id="precisions">
       <summary>Prix maximum et enseignes</summary>
@@ -75,6 +83,8 @@
   <p id="retour-import" role="status"></p>
   <h3>Être averti</h3>
   <p>Ce site montre les promos quand vous l'ouvrez. L'application Android, elle, vérifie chaque jour et vous envoie une notification.</p>
+  <h3>Noms proposés pendant la saisie</h3>
+  <p>Tirés d'<a href="https://be.openfoodfacts.org/">Open Food Facts</a>, Open Beauty Facts et Open Products Facts, sous <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>.</p>
   <p class="version" id="version"></p>
   <button type="button" class="discret" id="fermer">Fermer</button>
 </dialog>

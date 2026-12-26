@@ -5,6 +5,8 @@
     {"quoi": "version non bio", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti 12", "enseigne": "Spar", "prix": 1.45}, "attendu": "possible"},
     {"quoi": "autre forme de pâtes", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Penne rigate", "enseigne": "Spar", "prix": 1.45}, "attendu": null},
     {"quoi": "autre produit de la marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Pesto rosso", "enseigne": "Spar", "prix": 2}, "attendu": null},
+    {"quoi": "nom long choisi dans la liste", "attente": {"produit": "Pâte à tartiner noisettes", "marque": "Nutella"}, "promo": {"nom": "Nutella hazelnootpasta", "enseigne": "Colruyt", "prix": 4}, "attendu": null},
+    {"quoi": "nom long, moitié des mots", "attente": {"produit": "Ice tea pêche sans sucre", "marque": "Lipton"}, "promo": {"nom": "Lipton Ice Tea Peach", "enseigne": "Colruyt", "prix": 2}, "attendu": "possible"},
     {"quoi": "autre marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "Barilla Spaghetti", "enseigne": "Spar", "prix": 1}, "attendu": null},
     {"quoi": "marque dans son propre champ", "attente": {"produit": "Café moulu", "marque": "Douwe Egberts"}, "promo": {"nom": "Gemalen koffie moulu", "marque": "Douwe Egberts", "enseigne": "Colruyt", "prix": 5}, "attendu": "exact"},
     {"quoi": "café en grains", "attente": {"produit": "Café en grains"}, "promo": {"nom": "Koffie bonen Espresso", "enseigne": "Lidl", "prix": 9}, "attendu": "exact"},
@@ -20,6 +22,16 @@
     {"quoi": "clé d'enseigne de la source", "attente": {"produit": "riz", "enseignes": ["Albert Heijn"]}, "promo": {"nom": "Rijst", "enseigne": "albert_heijn", "prix": 2}, "attendu": "exact"},
     {"quoi": "clé belge de la source", "attente": {"produit": "riz", "enseignes": ["Albert Heijn"]}, "promo": {"nom": "Rijst", "enseigne": "albert_heijn_be", "prix": 2}, "attendu": "exact"},
     {"quoi": "demi-écrémé n'est pas entier", "attente": {"produit": "lait entier"}, "promo": {"nom": "Halfvolle melk", "enseigne": "Aldi", "prix": 1}, "attendu": null}
+  ],
+  "catalogue": [["Lait entier", ""], ["Spaghetti", ""], ["Spaghetti n° 12", "De Cecco"], ["Sauce pour spaghetti", "Zwan"], ["Pâte à tartiner", "Nutella"], ["Crème légère", "Pur Natur"]],
+  "suggerer": [
+    {"saisie": "s", "attendu": []},
+    {"saisie": "spagh", "attendu": ["Spaghetti", "Spaghetti n° 12", "Sauce pour spaghetti"]},
+    {"saisie": "de cec", "attendu": ["Spaghetti n° 12"]},
+    {"saisie": "cecco spa", "attendu": ["Spaghetti n° 12"]},
+    {"saisie": "NUTEL", "attendu": ["Pâte à tartiner"]},
+    {"saisie": "creme", "attendu": ["Crème légère"]},
+    {"saisie": "xyz", "attendu": []}
   ],
   "requetes": [
     {"attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "attendu": ["de cecco"]},

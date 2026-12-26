@@ -9,6 +9,8 @@ et montre où ils sont en promo.
 - `android/` : l'application, en Java. Elle vérifie environ deux fois par jour et envoie une notification.
 - `tests/cas.json` : les règles de correspondance, vérifiées à l'identique sur le site et dans l'application.
 
+- `site/donnees/catalogue.json` : produits et marques proposés pendant la saisie, préparés par `node outils/catalogue.mjs`.
+
 La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la copie d'un appareil à l'autre.
 
 ## Une étiquette jaune ou en pointillés
@@ -34,5 +36,8 @@ cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug
 
 Pour un APK signé : `MONPANIER_KEYSTORE=… MONPANIER_KEYSTORE_PASSWORD=… ./gradlew assembleRelease`.
 La clé ne doit jamais entrer dans le dépôt, et il faut toujours la même pour que les mises à jour s'installent.
+
+Catalogue de noms : [Open Food Facts](https://be.openfoodfacts.org/), Open Beauty Facts et Open Products Facts,
+sous [licence ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Le fichier dérivé reste sous cette licence.
 
 Police : Sofia Sans, licence OFL (`site/polices/LICENCE-OFL.txt`).

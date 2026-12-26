@@ -50,6 +50,12 @@ public class ReglagesActivity extends Activity {
             }
         }), Ui.large(this, 12));
         l.addView(retour, Ui.large(this, 8));
+        l.addView(Ui.gras(this, "Noms proposés pendant la saisie", 19, R.color.texte), Ui.large(this, 28));
+        TextView odbl = Ui.texte(this, "Tirés d'Open Food Facts, Open Beauty Facts et Open Products Facts, sous licence ODbL.",
+                16, R.color.second);
+        odbl.setMinHeight(Ui.dp(this, 48));
+        odbl.setOnClickListener(v -> Ui.ouvrir(this, "https://be.openfoodfacts.org/"));
+        l.addView(odbl, Ui.large(this, 4));
         l.addView(Ui.texte(this, "Version " + BuildConfig.VERSION_NAME + " du " + BuildConfig.DATE_VERSION, 15,
                 R.color.second), Ui.large(this, 28));
 

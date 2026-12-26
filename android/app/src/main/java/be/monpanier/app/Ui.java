@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.view.WindowInsets;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -112,9 +113,27 @@ final class Ui {
 
     /** Champ avec libellé au-dessus, ajouté à la colonne. */
     static EditText champ(LinearLayout colonne, String libelle, int type) {
+        return champ(colonne, libelle, type, new EditText(colonne.getContext()));
+    }
+
+    /** Champ qui propose une liste déroulante pendant la saisie ; le texte libre reste accepté. */
+    static AutoCompleteTextView champAvecChoix(LinearLayout colonne, String libelle, ChoixAdapter choix) {
+        Context c = colonne.getContext();
+        AutoCompleteTextView e = champ(colonne, libelle, TEXTE_COURT, new AutoCompleteTextView(c));
+        e.setSingleLine(true);
+        e.setThreshold(2);
+        e.setAdapter(choix);
+        GradientDrawable fond = new GradientDrawable();
+        fond.setColor(c.getColor(R.color.surface));
+        fond.setStroke(dp(c, 1), c.getColor(R.color.filet));
+        e.setDropDownBackgroundDrawable(fond);
+        e.setDropDownVerticalOffset(dp(c, 4));
+        return e;
+    }
+
+    private static <T extends EditText> T champ(LinearLayout colonne, String libelle, int type, T e) {
         Context c = colonne.getContext();
         TextView t = gras(c, libelle, 16, R.color.texte);
-        EditText e = new EditText(c);
         e.setId(View.generateViewId());
         t.setLabelFor(e.getId());
         e.setTextSize(17);

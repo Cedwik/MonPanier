@@ -3,6 +3,7 @@ package be.monpanier.app;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -14,7 +15,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -122,6 +126,21 @@ public class EcransTest {
         ajouter.performClick();
         assertTrue(a.isFinishing());
         assertEquals("Riz", depot.attentes().get(0).produit());
+    }
+
+    @Test public void choisirDansLaListeRemplitLaMarque() {
+        Activity a = Robolectric.buildActivity(SaisieActivity.class).setup().get();
+        AutoCompleteTextView produit = trouver(a.getWindow().getDecorView(), AutoCompleteTextView.class, "");
+        List<Catalogue.Ligne> l = Catalogue.suggerer(Catalogue.lire(c).produits, "de cecco spagh");
+        assertEquals("De Cecco", l.get(0).marque());
+        ListView liste = new ListView(a);
+        liste.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_list_item_1, l));
+        produit.getOnItemClickListener().onItemClick(liste, null, 0, 0);
+        assertNotNull(trouver(a.getWindow().getDecorView(), AutoCompleteTextView.class, "De Cecco"));
+        liste.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_list_item_1,
+                List.of(Catalogue.Ligne.de("Nutella", ""))));
+        produit.getOnItemClickListener().onItemClick(liste, null, 0, 0);
+        assertNull(trouver(a.getWindow().getDecorView(), AutoCompleteTextView.class, "De Cecco"));
     }
 
     @Test public void modifierGardeLaPlace() {

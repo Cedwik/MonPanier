@@ -1,7 +1,8 @@
-import { ENSEIGNES, exporter, importer, memeAttente, mots } from "./coeur.js";
+import { listeDeroulante } from "./choix.js";
+import { ENSEIGNES, exporter, importer, indexer, marquesDe, memeAttente, mots, suggerer } from "./coeur.js";
 import { promosPour } from "./source.js";
 
-const VERSION = { numero: "1.0", date: "26/12/2026" };
+const VERSION = { numero: "1.1", date: "26/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
 const CLE_PROMOS = "monpanier.promos";
 const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
@@ -213,6 +214,20 @@ $("ajout").addEventListener("submit", (e) => {
   dessiner();
   verifier([cible]);
 });
+
+let produitsConnus = [];
+let marquesConnues = [];
+let marqueProposee = "";
+listeDeroulante($("produit"), (texte) => suggerer(produitsConnus, texte), (l) => {
+  $("produit").value = l.produit;
+  // Une marque tapée à la main reste ; celle d'un choix précédent est remplacée.
+  if (l.marque || $("marque").value === marqueProposee) $("marque").value = marqueProposee = l.marque;
+});
+listeDeroulante($("marque"), (texte) => suggerer(marquesConnues, texte), (l) => { $("marque").value = l.produit; });
+fetch("donnees/catalogue.json").then((r) => r.json()).then((catalogue) => {
+  produitsConnus = indexer(catalogue);
+  marquesConnues = marquesDe(catalogue);
+}).catch(() => { /* sans catalogue, la saisie libre fonctionne comme avant */ });
 
 $("abandonner").onclick = () => remplir(null);
 $("verifier").onclick = () => verifier(attentes);

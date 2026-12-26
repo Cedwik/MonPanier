@@ -47,6 +47,16 @@ public class CoeurTest {
         }
     }
 
+    @Test public void suggerer() throws Exception {
+        String texte = new String(Files.readAllBytes(Paths.get(System.getProperty("cas"))), StandardCharsets.UTF_8);
+        Catalogue catalogue = new Catalogue(new JSONObject(texte).getJSONArray("catalogue"));
+        for (JSONObject c : cas("suggerer")) {
+            JSONArray r = new JSONArray();
+            for (Catalogue.Ligne l : Catalogue.suggerer(catalogue.produits, c.getString("saisie"))) r.put(l.produit());
+            assertEquals(c.getString("saisie"), c.getJSONArray("attendu").toString(), r.toString());
+        }
+    }
+
     @Test public void lire() throws Exception {
         for (JSONObject c : cas("lire")) {
             Promo p = Coeur.lirePromo(c.getJSONObject("brut"), JOUR);
