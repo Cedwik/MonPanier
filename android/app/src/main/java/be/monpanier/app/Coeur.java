@@ -67,7 +67,9 @@ final class Coeur {
         if (texte == null) return "";
         return Normalizer.normalize(texte, Normalizer.Form.NFD).replaceAll("[\\u0300-\\u036f]", "")
                 .replaceAll("[œŒ]", "oe").toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", " ").trim();
+                .replaceAll("[^a-z0-9]+", " ")
+                // « n12 » s'écrit aussi « n° 12 ».
+                .replaceAll("\\bn(?=\\d)", "n ").trim();
     }
 
     static String cleEnseigne(String nom) {
@@ -111,6 +113,19 @@ final class Coeur {
                 && a.enseignes().stream().noneMatch(e -> cleEnseigne(e).equals(cleEnseigne(p.enseigne())))) return null;
         if (a.prixMax() != null && p.prix() != null && p.prix() > a.prixMax()) return null;
 
+        String voulu = sansZeros(a.ean());
+        String vu = sansZeros(p.ean());
+        if (!voulu.isEmpty() && voulu.equals(vu)) return Promo.Niveau.EXACT;
+        Promo.Niveau niveau = comparerNoms(a, p);
+        // Même nom mais autre code : souvent un autre format, à vérifier.
+        return niveau != null && !voulu.isEmpty() && !vu.isEmpty() ? Promo.Niveau.POSSIBLE : niveau;
+    }
+
+    private static String sansZeros(String code) {
+        return code.replaceAll("^0+", "");
+    }
+
+    private static Promo.Niveau comparerNoms(Attente a, Promo p) {
         List<String> nom = mots(p.marque() + " " + p.nom());
         if (p.bio()) nom.add("bio");
         List<String> marque = mots(a.marque());
@@ -138,6 +153,13 @@ final class Coeur {
 
     /** Textes à chercher : la marque si elle est connue, sinon le produit, en français puis en néerlandais. */
     static List<String> requetes(Attente a) {
+        List<String> r = new ArrayList<>();
+        if (!a.ean().isEmpty()) r.add(a.ean());
+        r.addAll(requetesParNom(a));
+        return r;
+    }
+
+    private static List<String> requetesParNom(Attente a) {
         if (!mots(a.marque()).isEmpty()) return List.of(normaliser(a.marque()));
         List<String> base = mots(a.produit());
         base.removeIf(Coeur::estNuance);
@@ -200,7 +222,7 @@ final class Coeur {
         boolean bio = false;
         for (int i = 0; regimes != null && i < regimes.length(); i++) bio |= "bio".equals(regimes.optString(i));
         String lien = texte(o, "product_url");
-        return new Promo(id + "|" + (fin == null ? "" : fin), nom, texte(o, "brand"), nomEnseigne(texte(o, "retailer")),
+        return new Promo(id + "|" + (fin == null ? "" : fin), nom, texte(o, "brand"), texte(o, "ean"), nomEnseigne(texte(o, "retailer")),
                 prix, baisse ? avant : null, reduction == null || reduction == 0 ? null : (int) Math.round(reduction),
                 debut, fin, statut.equals("upcoming") || (debut != null && debut.compareTo(aujourdhui) > 0), bio,
                 texte(o, "quantity"), condition(o), lien.startsWith("https://") ? lien : null, null);
@@ -229,7 +251,7 @@ final class Coeur {
     }
 
     static JSONObject versJson(Attente a) throws JSONException {
-        return new JSONObject().put("produit", a.produit()).put("marque", a.marque())
+        return new JSONObject().put("produit", a.produit()).put("marque", a.marque()).put("ean", a.ean())
                 .put("prixMax", a.prixMax() == null ? JSONObject.NULL : a.prixMax())
                 .put("enseignes", new JSONArray(a.enseignes()));
     }
@@ -241,8 +263,78 @@ final class Coeur {
             if (ENSEIGNES.contains(liste.optString(i))) enseignes.add(liste.optString(i));
         }
         String id = texte(o, "id");
+        String ean = lireCode(texte(o, "ean"));
         return new Attente(id.isEmpty() ? UUID.randomUUID().toString() : id, limiter(texte(o, "produit"), 80),
-                limiter(texte(o, "marque"), 60), nombre(o, "prixMax"), enseignes);
+                limiter(texte(o, "marque"), 60), ean == null ? "" : ean, nombre(o, "prixMax"), enseignes);
+    }
+
+    // QR code « GS1 Digital Link » (https://…/01/05412345678908) ou Data Matrix (01 suivi de 14 chiffres).
+    private static final Pattern LIEN_GS1 = Pattern.compile("/01/(\\d{8,14})(?!\\d)");
+    private static final Pattern DATA_MATRIX = Pattern.compile("^(?:\\]\\w\\d)?\\(?01\\)?(\\d{14})");
+
+    /** Code produit contenu dans un code-barres ou un QR code, ou null. */
+    static String lireCode(String texte) {
+        String code = texte.trim();
+        if (!code.matches("\\d{8}|\\d{12,14}")) {
+            Matcher lien = LIEN_GS1.matcher(code);
+            Matcher matrice = DATA_MATRIX.matcher(code);
+            if (lien.find()) code = lien.group(1);
+            else if (matrice.find()) code = matrice.group(1);
+            else return null;
+        }
+        int somme = 0;
+        for (int i = 0; i < code.length(); i++) {
+            somme += (code.charAt(code.length() - 1 - i) - '0') * (i % 2 == 1 ? 3 : 1);
+        }
+        if (somme % 10 != 0 || somme == 0) return null;
+        return code.length() == 14 && code.startsWith("0") ? code.substring(1) : code;
+    }
+
+    private static final Pattern FORMATS = Pattern.compile("\\(.*?\\)|[®™©]|(\\d+\\s*x\\s*)?\\d+([.,]\\d+)?\\s*"
+            + "(kg|g|gr|mg|ml|cl|dl|l|litres?|pi[eè]ces?|portions?|st)(?![\\p{L}\\d])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    // Les folders annoncent « Nutella », pas « Ferrero » : le nom du groupe ferait rater la promotion.
+    private static final Pattern GROUPES = Pattern.compile("^(ferrero|nestle|unilever|henkel|procter|mondelez|l ?oreal"
+            + "|mars|danone|kraft|pepsico|ab inbev|maroc|coke zero|coca cola (services|company))( |$)");
+
+    record Fiche(String produit, String marque) {}
+
+    /** Nom et marque utilisables, tirés d'une fiche Open Food Facts. */
+    static Fiche lireFiche(JSONObject o) {
+        String produit = propre(texte(o, "product_name_fr"));
+        if (produit.isEmpty()) produit = propre(texte(o, "product_name"));
+        produit = propre(FORMATS.matcher(produit).replaceAll(" ")).replaceAll("[\\s,;:/-]+$", "");
+        if (criard(produit)) produit = produit.toLowerCase(Locale.FRENCH);
+        if (!produit.isEmpty()) produit = produit.substring(0, 1).toUpperCase(Locale.FRENCH) + produit.substring(1);
+        String nom = " " + normaliser(produit) + " ";
+        String marque = "";
+        for (String brute : propre(texte(o, "brands")).split(",")) {
+            String m = brute.trim();
+            if (m.isEmpty() || GROUPES.matcher(normaliser(m)).find()) continue;
+            // La marque écrite dans le nom d'abord, puis la première.
+            boolean ecrite = nom.contains(" " + normaliser(m) + " ");
+            if (marque.isEmpty() || ecrite) marque = m;
+            if (ecrite) break;
+        }
+        if (nom.trim().equals(normaliser(marque))) marque = "";
+        if (criard(marque) || marque.equals(marque.toLowerCase(Locale.FRENCH))) {
+            StringBuilder s = new StringBuilder(marque.toLowerCase(Locale.FRENCH));
+            for (int i = 0; i < s.length(); i++) {
+                if (i == 0 || s.charAt(i - 1) == ' ' || s.charAt(i - 1) == '-') {
+                    s.setCharAt(i, Character.toUpperCase(s.charAt(i)));
+                }
+            }
+            marque = s.toString();
+        }
+        return new Fiche(limiter(produit, 80), limiter(marque, 60));
+    }
+
+    private static String propre(String s) {
+        return s.replaceAll("&quot;|[\"“”]", "").replace("&amp;", "&").replaceAll("\\s+", " ").trim();
+    }
+
+    private static boolean criard(String s) {
+        return s.length() > 4 && s.equals(s.toUpperCase(Locale.FRENCH));
     }
 
     private static String limiter(String s, int max) {

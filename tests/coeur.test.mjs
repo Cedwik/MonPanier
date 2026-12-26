@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { comparer, exporter, importer, indexer, lirePromo, requetes, suggerer, trouver } from "../site/coeur.js";
+import { comparer, exporter, importer, indexer, lireCode, lireFiche, lirePromo, requetes, suggerer, trouver } from "../site/coeur.js";
 
 const cas = JSON.parse(readFileSync(new URL("./cas.json", import.meta.url)));
 
@@ -10,6 +10,10 @@ for (const c of cas.comparer) {
 }
 for (const c of cas.requetes) {
   test(`requetes : ${c.attente.produit}`, () => assert.deepEqual(requetes(c.attente), c.attendu));
+}
+for (const c of cas.codes) test(`code : ${c.lu}`, () => assert.equal(lireCode(c.lu), c.attendu));
+for (const c of cas.fiches) {
+  test(`fiche : ${c.attendu[0]}`, () => assert.deepEqual(Object.values(lireFiche(c.fiche)), c.attendu));
 }
 for (const c of cas.suggerer) {
   test(`suggerer : ${c.saisie}`, () =>
@@ -30,7 +34,7 @@ test("trouver : le sûr avant le possible, sans doublon", () => {
   assert.deepEqual(r.map((x) => [x.cle, x.niveau]), [["b", "exact"], ["a", "possible"]]);
 });
 test("la liste survit à l'export", () => {
-  const liste = [{ produit: "Pâtes n° 12 œuf", marque: "De Cecco", prixMax: 1.5, enseignes: ["Intermarché"] }];
+  const liste = [{ produit: "Pâtes n° 12 œuf", marque: "De Cecco", ean: "8001250008749", prixMax: 1.5, enseignes: ["Intermarché"] }];
   assert.deepEqual(importer(`https://exemple.be/#liste=${exporter(liste)}`), liste);
   assert.throws(() => importer("n'importe quoi"));
 });

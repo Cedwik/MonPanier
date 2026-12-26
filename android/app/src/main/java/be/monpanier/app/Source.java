@@ -43,6 +43,26 @@ final class Source {
         return Coeur.trouver(a, promos);
     }
 
+    /** Nom et marque d'un code-barres, ou null si aucun catalogue ne le connaît. */
+    Coeur.Fiche ficheDuCode(String ean) throws IOException {
+        try {
+            JSONObject o = new JSONObject(telecharger("https://world.openfoodfacts.org/api/v2/product/" + ean
+                    + "?product_type=all&fields=product_name_fr,product_name,brands")).optJSONObject("product");
+            Coeur.Fiche fiche = o == null ? null : Coeur.lireFiche(o);
+            if (fiche != null && !fiche.produit().isEmpty()) return fiche;
+        } catch (JSONException e) {
+            throw new IOException("réponse inattendue", e);
+        }
+        JSONArray lot = chercher(ean, "active");
+        for (int i = 0; i < lot.length(); i++) {
+            JSONObject o = lot.optJSONObject(i);
+            if (o != null && ean.equals(o.optString("ean"))) {
+                return new Coeur.Fiche(o.optString("name"), o.isNull("brand") ? "" : o.optString("brand"));
+            }
+        }
+        return null;
+    }
+
     private JSONArray chercher(String q, String statut) throws IOException {
         String cle = statut + "|" + q;
         JSONArray lignes = dejaLues.get(cle);
@@ -69,6 +89,7 @@ final class Source {
         c.setReadTimeout(20_000);
         c.setRequestProperty("User-Agent", "MonPanier/" + BuildConfig.VERSION_NAME + " (Android)");
         try {
+            if (c.getResponseCode() == 404) return "{}";
             if (c.getResponseCode() != 200) throw new IOException("réponse " + c.getResponseCode());
             try (InputStream f = c.getInputStream()) {
                 ByteArrayOutputStream tampon = new ByteArrayOutputStream();

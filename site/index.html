@@ -20,6 +20,8 @@
 <main>
   <form id="ajout" class="ajout" autocomplete="off" novalidate>
     <h2 id="titre-formulaire">Quel produit attendez⁠-⁠vous en promo ?</h2>
+    <button type="button" class="discret" id="scanner" hidden>Scanner un code</button>
+    <p id="etat-scan" class="etat-scan" role="status"></p>
     <div class="champ large">
       <label for="produit">Produit</label>
       <div class="choix">
@@ -37,6 +39,7 @@
         <ul id="choix-marque" role="listbox" aria-label="Marques proposées" hidden></ul>
       </div>
     </div>
+    <p id="code" class="code" hidden><span></span> <button type="button" class="discret">Oublier</button></p>
     <details id="precisions">
       <summary>Prix maximum et enseignes</summary>
       <div class="champ">
@@ -70,6 +73,13 @@
   <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a>. Prix indicatifs, à vérifier en magasin.</p>
 </footer>
 
+<dialog id="viseur" aria-labelledby="titre-viseur">
+  <h2 id="titre-viseur">Visez le code</h2>
+  <p>Code-barres ou QR code de l'emballage, bien éclairé et à plat.</p>
+  <video id="image" muted playsinline></video>
+  <button type="button" class="discret" id="fermer-viseur">Fermer</button>
+</dialog>
+
 <dialog id="reglages" aria-labelledby="titre-reglages">
   <h2 id="titre-reglages">Réglages</h2>
   <h3>Passer ma liste sur un autre appareil</h3>
@@ -84,7 +94,7 @@
   <h3>Être averti</h3>
   <p>Ce site montre les promos quand vous l'ouvrez. L'application Android, elle, vérifie chaque jour et vous envoie une notification.</p>
   <h3>Noms proposés pendant la saisie</h3>
-  <p>Tirés d'<a href="https://be.openfoodfacts.org/">Open Food Facts</a>, Open Beauty Facts et Open Products Facts, sous <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>.</p>
+  <p>Tirés d'<a href="https://be.openfoodfacts.org/">Open Food Facts</a>, Open Beauty Facts et Open Products Facts, sous <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>. Un code scanné y est recherché.</p>
   <p class="version" id="version"></p>
   <button type="button" class="discret" id="fermer">Fermer</button>
 </dialog>

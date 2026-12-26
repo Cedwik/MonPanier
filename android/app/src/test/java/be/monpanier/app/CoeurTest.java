@@ -32,7 +32,7 @@ public class CoeurTest {
     @Test public void comparer() throws Exception {
         for (JSONObject c : cas("comparer")) {
             JSONObject p = c.getJSONObject("promo");
-            Promo promo = new Promo("x", p.getString("nom"), p.optString("marque"), p.getString("enseigne"),
+            Promo promo = new Promo("x", p.getString("nom"), p.optString("marque"), p.optString("ean"), p.getString("enseigne"),
                     p.getDouble("prix"), null, null, null, null, false, p.optBoolean("bio"), "", "", null, null);
             Promo.Niveau n = Coeur.comparer(Coeur.depuisJson(c.getJSONObject("attente")), promo);
             assertEquals(c.getString("quoi"), c.isNull("attendu") ? null : c.getString("attendu"),
@@ -44,6 +44,20 @@ public class CoeurTest {
         for (JSONObject c : cas("requetes")) {
             assertEquals(c.getJSONArray("attendu").toString(),
                     new JSONArray(Coeur.requetes(Coeur.depuisJson(c.getJSONObject("attente")))).toString());
+        }
+    }
+
+    @Test public void codes() throws Exception {
+        for (JSONObject c : cas("codes")) {
+            assertEquals(c.getString("lu"), c.isNull("attendu") ? null : c.getString("attendu"),
+                    Coeur.lireCode(c.getString("lu")));
+        }
+    }
+
+    @Test public void fiches() throws Exception {
+        for (JSONObject c : cas("fiches")) {
+            Coeur.Fiche f = Coeur.lireFiche(c.getJSONObject("fiche"));
+            assertEquals(c.getJSONArray("attendu").toString(), new JSONArray(List.of(f.produit(), f.marque())).toString());
         }
     }
 

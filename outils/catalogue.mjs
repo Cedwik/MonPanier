@@ -2,7 +2,7 @@
 // À relancer de temps en temps :  node outils/catalogue.mjs [dossier de cache]
 // Données : Open Food Facts, Open Beauty Facts et Open Products Facts (licence ODbL), produits vendus en Belgique.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mots, normaliser } from "../site/coeur.js";
+import { lireFiche, mots } from "../site/coeur.js";
 
 const cache = process.argv[2] ?? "/tmp/catalogue";
 // Au-delà de la page 10, ces services demandent un compte.
@@ -48,31 +48,11 @@ function noter(produit, marque) {
 for (const p of COURANTS.produits) noter(p, "");
 for (const [marque, produits] of Object.entries(COURANTS.marques)) for (const p of produits) noter(p, marque);
 
-const majuscule = (s) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
-const propre = (s) => (s ?? "").replace(/&quot;|["“”]/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-const criard = (s) => s.length > 4 && s === s.toLocaleUpperCase("fr");
-
-const FORMATS = /\(.*?\)|[®™©]|(\d+\s*x\s*)?\d+([.,]\d+)?\s*(kg|g|gr|mg|ml|cl|dl|l|litres?|pi[eè]ces?|portions?|st)(?![\p{L}\d])/giu;
-
-// Les folders annoncent « Nutella », pas « Ferrero » : le nom du groupe ferait rater la promotion.
-const estGroupe = (m) => /^(ferrero|nestle|unilever|henkel|procter|mondelez|l ?oreal|mars|danone|kraft|pepsico|ab inbev|maroc|coke zero|coca cola (services|company))( |$)/
-  .test(normaliser(m));
-
 function lireLigne(p) {
-  const nom = majuscule(propre(propre(p.product_name_fr || p.product_name).replace(FORMATS, " ")).replace(/[\s,;:/-]+$/, ""));
-  // Seuls les noms écrits en alphabet latin et assez courts aident à choisir.
-  if (nom.length < 3 || nom.length > 50 || !/^[\p{Script=Latin}\d\s\p{P}\p{S}]+$/u.test(nom)) return;
-  const marques = propre(p.brands).split(",").map((m) => m.trim()).filter((m) => m && m.length <= 40);
-  if (!marques.length) return;
-  const nomNormal = ` ${normaliser(nom)} `;
-  // La marque écrite dans le nom d'abord, puis la première qui n'est pas un groupe.
-  let marque = marques.find((m) => nomNormal.includes(` ${normaliser(m)} `) && !estGroupe(m))
-    ?? marques.find((m) => !estGroupe(m)) ?? "";
-  if (nomNormal.trim() === normaliser(marque)) marque = "";
-  if (criard(marque) || marque === marque.toLocaleLowerCase("fr")) {
-    marque = marque.toLocaleLowerCase("fr").replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase("fr"));
-  }
-  noter(criard(nom) ? majuscule(nom.toLocaleLowerCase("fr")) : nom, marque);
+  const { produit, marque } = lireFiche(p);
+  // Seuls les noms de marque connue, écrits en alphabet latin et assez courts, aident à choisir.
+  if (!p.brands || marque.length > 40 || produit.length < 3 || produit.length > 50) return;
+  if (/^[\p{Script=Latin}\d\s\p{P}\p{S}]+$/u.test(produit)) noter(produit, marque);
 }
 
 for (const [base, pages] of SOURCES) {

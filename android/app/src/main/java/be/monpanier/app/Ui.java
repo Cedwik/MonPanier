@@ -121,6 +121,7 @@ final class Ui {
         Context c = colonne.getContext();
         AutoCompleteTextView e = champ(colonne, libelle, TEXTE_COURT, new AutoCompleteTextView(c));
         e.setSingleLine(true);
+        e.setMinHeight(dp(c, 48)); // setSingleLine efface la hauteur minimale
         e.setThreshold(2);
         e.setAdapter(choix);
         GradientDrawable fond = new GradientDrawable();

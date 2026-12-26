@@ -13,7 +13,26 @@ final class Controle {
     private Controle() {}
 
     private static final ExecutorService FILE = Executors.newSingleThreadExecutor();
+    private static final ExecutorService CODES = Executors.newSingleThreadExecutor();
     private static final Handler ECRAN = new Handler(Looper.getMainLooper());
+
+    interface SuiteCode { void fini(Coeur.Fiche fiche, boolean reponse); }
+
+    /** Cherche le nom d'un code scanné ; fiche nulle si personne ne le connaît ou si rien n'a répondu. */
+    static void chercherCode(String ean, SuiteCode suite) {
+        CODES.execute(() -> {
+            Coeur.Fiche fiche = null;
+            boolean reponse = true;
+            try {
+                fiche = new Source().ficheDuCode(ean);
+            } catch (IOException e) {
+                reponse = false;
+            }
+            Coeur.Fiche f = fiche;
+            boolean ok = reponse;
+            ECRAN.post(() -> suite.fini(f, ok));
+        });
+    }
 
     interface Suite { void fini(boolean complet); }
 

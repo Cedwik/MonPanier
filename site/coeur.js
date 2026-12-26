@@ -38,7 +38,9 @@ export function normaliser(texte) {
   return String(texte ?? "")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/œ/gi, "oe").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim();
+    .replace(/[^a-z0-9]+/g, " ")
+    // « n12 » s'écrit aussi « n° 12 ».
+    .replace(/\bn(?=\d)/g, "n ").trim();
 }
 
 // La source écrit « albert_heijn_be » pour la Belgique.
@@ -70,6 +72,16 @@ export function comparer(attente, promo) {
       !attente.enseignes.some((e) => cleEnseigne(e) === cleEnseigne(promo.enseigne))) return null;
   if (attente.prixMax != null && promo.prix != null && promo.prix > attente.prixMax) return null;
 
+  const codes = [sansZeros(attente.ean), sansZeros(promo.ean)];
+  if (codes[0] && codes[0] === codes[1]) return "exact";
+  const niveau = comparerNoms(attente, promo);
+  // Même nom mais autre code : souvent un autre format, à vérifier.
+  return niveau && codes[0] && codes[1] ? "possible" : niveau;
+}
+
+const sansZeros = (code) => String(code ?? "").replace(/^0+/, "");
+
+function comparerNoms(attente, promo) {
   const nom = mots(`${promo.marque ?? ""} ${promo.nom}`);
   if (promo.bio) nom.push("bio");
   const marque = mots(attente.marque);
@@ -93,6 +105,10 @@ export function comparer(attente, promo) {
 
 /** Textes à envoyer à la recherche : la marque si elle est connue, sinon le produit (français puis néerlandais). */
 export function requetes(attente) {
+  return [attente.ean, ...requetesParNom(attente)].filter(Boolean);
+}
+
+function requetesParNom(attente) {
   if (mots(attente.marque).length) return [normaliser(attente.marque)];
   const utiles = mots(attente.produit).filter((m) => !estNuance(m));
   const base = utiles.length ? utiles : mots(attente.produit);
@@ -138,6 +154,7 @@ export function lirePromo(brut, aujourdhui) {
     cle: `${id}|${fin ?? ""}`,
     nom: String(brut.name ?? ""),
     marque: brut.brand ?? "",
+    ean: String(brut.ean ?? ""),
     enseigne: nomEnseigne(brut.retailer),
     prix,
     prixAvant: baisse ? prixAvant : null,
@@ -191,9 +208,46 @@ export function marquesDe(catalogue) {
   return indexer([...new Set(catalogue.map(([, marque]) => marque))].filter(Boolean).map((m) => [m, ""]));
 }
 
+/** Code produit contenu dans un code-barres ou un QR code, ou null. */
+export function lireCode(texte) {
+  const t = String(texte ?? "").trim();
+  // QR code « GS1 Digital Link » (https://…/01/05412345678908) ou Data Matrix (01 suivi de 14 chiffres).
+  const code = /^\d{8}$|^\d{12,14}$/.test(t) ? t
+    : /\/01\/(\d{8,14})(?!\d)/.exec(t)?.[1] ?? /^(?:\]\w\d)?\(?01\)?(\d{14})/.exec(t)?.[1];
+  if (!code) return null;
+  const somme = [...code].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+  if (somme % 10 || !Number(code)) return null;
+  return code.length === 14 && code.startsWith("0") ? code.slice(1) : code;
+}
+
+const FORMATS = /\(.*?\)|[®™©]|(\d+\s*x\s*)?\d+([.,]\d+)?\s*(kg|g|gr|mg|ml|cl|dl|l|litres?|pi[eè]ces?|portions?|st)(?![\p{L}\d])/giu;
+
+// Les folders annoncent « Nutella », pas « Ferrero » : le nom du groupe ferait rater la promotion.
+const GROUPES = /^(ferrero|nestle|unilever|henkel|procter|mondelez|l ?oreal|mars|danone|kraft|pepsico|ab inbev|maroc|coke zero|coca cola (services|company))( |$)/;
+
+const propre = (s) => String(s ?? "").replace(/&quot;|["“”]/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const majuscule = (s) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
+const criard = (s) => s.length > 4 && s === s.toLocaleUpperCase("fr");
+
+/** Nom et marque utilisables, tirés d'une fiche Open Food Facts. */
+export function lireFiche(fiche) {
+  let produit = propre(propre(fiche.product_name_fr || fiche.product_name).replace(FORMATS, " ")).replace(/[\s,;:/-]+$/, "");
+  if (criard(produit)) produit = produit.toLocaleLowerCase("fr");
+  produit = majuscule(produit);
+  const marques = propre(fiche.brands).split(",").map((m) => m.trim()).filter((m) => m && !GROUPES.test(normaliser(m)));
+  const nom = ` ${normaliser(produit)} `;
+  // La marque écrite dans le nom d'abord, puis la première.
+  let marque = marques.find((m) => nom.includes(` ${normaliser(m)} `)) ?? marques[0] ?? "";
+  if (nom.trim() === normaliser(marque)) marque = "";
+  if (criard(marque) || marque === marque.toLocaleLowerCase("fr")) {
+    marque = marque.toLocaleLowerCase("fr").replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase("fr"));
+  }
+  return { produit, marque };
+}
+
 /** Liste transportable d'un appareil à l'autre, sans compte ni serveur. */
 export function exporter(attentes) {
-  const utile = attentes.map(({ produit, marque, prixMax, enseignes }) => ({ produit, marque, prixMax, enseignes }));
+  const utile = attentes.map(({ produit, marque, ean, prixMax, enseignes }) => ({ produit, marque, ean, prixMax, enseignes }));
   const octets = new TextEncoder().encode(JSON.stringify(utile));
   return btoa(String.fromCharCode(...octets)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -206,6 +260,7 @@ export function importer(texte) {
   return lignes.filter((l) => mots(l?.produit).length).map((l) => ({
     produit: String(l.produit).slice(0, 80),
     marque: String(l.marque ?? "").slice(0, 60),
+    ean: lireCode(l.ean) ?? "",
     prixMax: nombre(l.prixMax),
     enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => ENSEIGNES.includes(e)) : [],
   }));

@@ -119,7 +119,7 @@ final class Depot {
     }
 
     private static JSONObject ecrire(Promo p) throws JSONException {
-        return new JSONObject().put("cle", p.cle()).put("nom", p.nom()).put("marque", p.marque())
+        return new JSONObject().put("cle", p.cle()).put("nom", p.nom()).put("marque", p.marque()).put("ean", p.ean())
                 .put("enseigne", p.enseigne()).put("prix", p.prix()).put("prixAvant", p.prixAvant())
                 .put("reduction", p.reduction()).put("debut", p.debut()).put("fin", p.fin())
                 .put("aVenir", p.aVenir()).put("bio", p.bio()).put("quantite", p.quantite())
@@ -127,7 +127,8 @@ final class Depot {
     }
 
     private static Promo lire(JSONObject o) throws JSONException {
-        return new Promo(o.getString("cle"), o.getString("nom"), o.getString("marque"), o.getString("enseigne"),
+        return new Promo(o.getString("cle"), o.getString("nom"), o.getString("marque"), o.optString("ean"),
+                o.getString("enseigne"),
                 o.has("prix") ? o.getDouble("prix") : null, o.has("prixAvant") ? o.getDouble("prixAvant") : null,
                 o.has("reduction") ? o.getInt("reduction") : null, o.optString("debut", null),
                 o.optString("fin", null), o.getBoolean("aVenir"), o.getBoolean("bio"), o.getString("quantite"),

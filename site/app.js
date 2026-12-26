@@ -1,8 +1,9 @@
 import { listeDeroulante } from "./choix.js";
-import { ENSEIGNES, exporter, importer, indexer, marquesDe, memeAttente, mots, suggerer } from "./coeur.js";
-import { promosPour } from "./source.js";
+import { ENSEIGNES, exporter, importer, indexer, lireCode, marquesDe, memeAttente, mots, suggerer } from "./coeur.js";
+import { scanPossible, scanner } from "./scan.js";
+import { ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.1", date: "26/12/2026" };
+const VERSION = { numero: "1.2", date: "26/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
 const CLE_PROMOS = "monpanier.promos";
 const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
@@ -19,6 +20,7 @@ const TITRE_AJOUT = $("titre-formulaire").textContent;
 let attentes = lire(CLE_LISTE, []);
 let promos = lire(CLE_PROMOS, {}); // id -> { quand, trouvees } ou { quand, trouvees, probleme }
 let enEdition = null;
+let ean = "";
 let enCours = false;
 let minuterieAnnonce;
 
@@ -135,6 +137,12 @@ async function verifier(cibles) {
   if (nouvelles.length) verifier(nouvelles);
 }
 
+function noterCode(code) {
+  ean = code;
+  $("code").hidden = !code;
+  $("code").firstElementChild.textContent = `Code-barres ${code}`;
+}
+
 function remplir(a) {
   $("produit").value = a?.produit ?? "";
   $("marque").value = a?.marque ?? "";
@@ -142,6 +150,8 @@ function remplir(a) {
   for (const c of $("enseignes").querySelectorAll("input")) c.checked = a?.enseignes.includes(c.value) ?? false;
   $("precisions").open = Boolean(a && (a.prixMax != null || a.enseignes.length));
   enEdition = a?.id ?? null;
+  noterCode(a?.ean ?? "");
+  $("etat-scan").textContent = "";
   $("titre-formulaire").textContent = a ? "Modifier ce produit" : TITRE_AJOUT;
   $("valider").textContent = a ? "Enregistrer" : "Ajouter";
   $("abandonner").hidden = !a;
@@ -199,7 +209,7 @@ $("ajout").addEventListener("submit", (e) => {
   if (prixFaux) { $("precisions").open = true; return $("prix").focus(); }
 
   const saisie = {
-    produit, marque: $("marque").value.trim(), prixMax,
+    produit, marque: $("marque").value.trim(), ean, prixMax,
     enseignes: [...$("enseignes").querySelectorAll("input:checked")].map((c) => c.value),
   };
   if (attentes.some((a) => a.id !== enEdition && memeAttente(a, saisie))) {
@@ -220,6 +230,7 @@ let marquesConnues = [];
 let marqueProposee = "";
 listeDeroulante($("produit"), (texte) => suggerer(produitsConnus, texte), (l) => {
   $("produit").value = l.produit;
+  noterCode("");
   // Une marque tapée à la main reste ; celle d'un choix précédent est remplacée.
   if (l.marque || $("marque").value === marqueProposee) $("marque").value = marqueProposee = l.marque;
 });
@@ -229,6 +240,47 @@ fetch("donnees/catalogue.json").then((r) => r.json()).then((catalogue) => {
   marquesConnues = marquesDe(catalogue);
 }).catch(() => { /* sans catalogue, la saisie libre fonctionne comme avant */ });
 
+// Un nom effacé annonce un autre produit : l'ancien code ne doit pas le suivre.
+$("produit").addEventListener("input", () => { if (!$("produit").value) noterCode(""); });
+$("code").lastElementChild.onclick = () => noterCode("");
+$("fermer-viseur").onclick = () => $("viseur").close();
+$("scanner").hidden = !scanPossible();
+$("scanner").onclick = async () => {
+  const dire = (texte) => { $("etat-scan").textContent = texte; };
+  let lu;
+  try {
+    lu = await scanner($("viseur"), $("image"));
+  } catch {
+    return dire("L'appareil photo n'est pas accessible. Autorisez-le pour ce site, puis recommencez.");
+  }
+  if (lu === null) return;
+  if (/liste=/.test(lu)) {
+    try {
+      const n = ajouterListe(importer(lu));
+      return dire(n ? `Produits ajoutés : ${n}.` : "Ces produits sont déjà dans votre liste.");
+    } catch { return dire("Cette liste n'est pas lisible."); }
+  }
+  const code = lireCode(lu);
+  if (!code) return dire("Ce code ne désigne pas un produit. Visez le code-barres de l'emballage.");
+  $("produit").value = $("marque").value = "";
+  noterCode(code);
+  dire("Recherche du produit…");
+  let fiche;
+  try {
+    fiche = await ficheDuCode(code);
+  } catch {
+    dire("Le catalogue n'a pas répondu. Écrivez le nom du produit, son code est gardé.");
+  }
+  if (ean !== code || $("produit").value) return;
+  if (fiche) {
+    $("produit").value = fiche.produit.slice(0, 80);
+    $("marque").value = marqueProposee = fiche.marque.slice(0, 60);
+    dire("Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
+  } else if (fiche === null) {
+    dire("Produit absent des catalogues. Écrivez son nom, son code est gardé.");
+  }
+  $(fiche ? "valider" : "produit").focus();
+};
 $("abandonner").onclick = () => remplir(null);
 $("verifier").onclick = () => verifier(attentes);
 $("ouvrir-reglages").onclick = () => { $("retour-import").textContent = ""; $("reglages").showModal(); };

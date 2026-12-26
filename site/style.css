@@ -47,6 +47,10 @@ label span, legend span { font-weight: 400; color: var(--second); }
 .choix li span { color: var(--second); font-size: .95rem; }
 .choix li[aria-selected="true"], .choix li:hover { background: var(--accent); color: var(--sur-accent); }
 .choix li[aria-selected="true"] span, .choix li:hover span { color: inherit; }
+.ajout > .discret { width: 100%; margin-bottom: 1rem; }
+.etat-scan:not(:empty) { margin-bottom: 1rem; font-weight: 700; }
+.code { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; color: var(--second); }
+#viseur video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border-radius: 6px; margin-block: 1rem; }
 .erreur { color: var(--erreur); font-weight: 700; }
 .erreur:empty { display: none; }
 summary { min-height: 48px; display: list-item; align-content: center; cursor: pointer; }

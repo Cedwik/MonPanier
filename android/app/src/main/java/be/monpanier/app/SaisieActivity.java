@@ -2,9 +2,12 @@ package be.monpanier.app;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.text.method.DigitsKeyListener;
+import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.AutoCompleteTextView;
 import android.widget.CheckBox;
@@ -12,9 +15,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.json.JSONException;
 
 /** Ajouter ou modifier un produit attendu. */
 public class SaisieActivity extends Activity {
@@ -23,6 +29,10 @@ public class SaisieActivity extends Activity {
     private EditText produit;
     private AutoCompleteTextView marque;
     private String marqueProposee = "";
+    private String ean = "";
+    private TextView etatScan;
+    private LinearLayout ligneCode;
+    private TextView texteCode;
     private EditText prix;
     private TextView erreurProduit;
     private TextView erreurPrix;
@@ -37,12 +47,23 @@ public class SaisieActivity extends Activity {
         LinearLayout champs = Ui.colonne(this);
         champs.addView(Ui.titre(this, ancienne == null ? "Quel produit attendez\u2060-\u2060vous en promo\u00a0?"
                 : "Modifier ce produit", 36), Ui.large(this, 16));
+        champs.addView(Ui.bouton(this, "Scanner un code", false, v -> scanner()), Ui.large(this, 16));
+        etatScan = Ui.gras(this, "", 16, R.color.texte);
+        etatScan.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        etatScan.setVisibility(View.GONE);
+        champs.addView(etatScan, Ui.large(this, 12));
         AutoCompleteTextView choixProduit = Ui.champAvecChoix(champs, "Produit", new ChoixAdapter(this, c -> c.produits));
         produit = choixProduit;
         produit.setFilters(new InputFilter[] {new InputFilter.LengthFilter(80)});
         erreurProduit = Ui.erreur(champs);
         marque = Ui.champAvecChoix(champs, "Marque (facultatif, mais plus précis)", new ChoixAdapter(this, c -> c.marques));
+        ligneCode = Ui.ligne(this);
+        texteCode = Ui.texte(this, "", 16, R.color.second);
+        ligneCode.addView(texteCode, Ui.place(this, 0, 1, 0));
+        ligneCode.addView(Ui.bouton(this, "Oublier", false, v -> noterCode("")));
+        champs.addView(ligneCode, Ui.large(this, 12));
         choixProduit.setOnItemClickListener((liste, v, i, n) -> {
+            noterCode("");
             String m = ((Catalogue.Ligne) liste.getItemAtPosition(i)).marque();
             // Une marque tapée à la main reste ; celle d'un choix précédent est remplacée.
             if (!m.isEmpty() || marque.getText().toString().equals(marqueProposee)) {
@@ -76,6 +97,16 @@ public class SaisieActivity extends Activity {
             for (CheckBox c : enseignes) c.setChecked(ancienne.enseignes().contains(c.getText().toString()));
         }
 
+        noterCode(b != null ? b.getString("ean", "") : ancienne != null ? ancienne.ean() : "");
+        // Un nom effacé annonce un autre produit : l'ancien code ne doit pas le suivre.
+        produit.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int debut, int avant, int apres) {}
+            @Override public void onTextChanged(CharSequence s, int debut, int avant, int apres) {
+                if (s.length() == 0 && avant > 0) noterCode("");
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
         ScrollView defilement = new ScrollView(this);
         defilement.setVerticalScrollBarEnabled(false);
         defilement.addView(champs);
@@ -91,6 +122,67 @@ public class SaisieActivity extends Activity {
         racine.addView(actions, pa);
         Ui.montrer(this, racine);
         produit.requestFocus();
+        if (b == null && getIntent().getBooleanExtra("scanner", false)) scanner();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putString("ean", ean);
+    }
+
+    private void noterCode(String code) {
+        ean = code;
+        texteCode.setText("Code-barres " + code);
+        ligneCode.setVisibility(code.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void dire(String message) {
+        etatScan.setText(message);
+        etatScan.setVisibility(View.VISIBLE);
+    }
+
+    /** Le viseur est celui des services Google Play : l'application n'a pas besoin d'accéder à l'appareil photo. */
+    private void scanner() {
+        GmsBarcodeScanning.getClient(this, new GmsBarcodeScannerOptions.Builder().enableAutoZoom().build())
+                .startScan()
+                .addOnSuccessListener(this, code -> recevoir(code.getRawValue() == null ? "" : code.getRawValue()))
+                .addOnFailureListener(this, e -> dire("Le scanner n'est pas encore prêt. Vérifiez la connexion et "
+                        + "les services Google Play, puis recommencez dans une minute."));
+    }
+
+    /** Suite d'un scan : une liste partagée est importée, un code produit remplit le formulaire. */
+    void recevoir(String lu) {
+        if (lu.contains("liste=")) {
+            try {
+                int n = depot.ajouter(Coeur.importer(lu)).size();
+                dire(n == 0 ? "Ces produits sont déjà dans votre liste." : "Produits ajoutés : " + n + ".");
+            } catch (JSONException e) {
+                dire("Cette liste n'est pas lisible.");
+            }
+            return;
+        }
+        String code = Coeur.lireCode(lu);
+        if (code == null) {
+            dire("Ce code ne désigne pas un produit. Visez le code-barres de l'emballage.");
+            return;
+        }
+        produit.setText("");
+        marque.setText("");
+        noterCode(code);
+        dire("Recherche du produit…");
+        Controle.chercherCode(code, (fiche, reponse) -> {
+            if (isDestroyed() || !ean.equals(code) || produit.length() > 0) return;
+            if (fiche != null) remplir(fiche);
+            else dire(reponse ? "Produit absent des catalogues. Écrivez son nom, son code est gardé."
+                    : "Le catalogue n'a pas répondu. Écrivez le nom du produit, son code est gardé.");
+        });
+    }
+
+    void remplir(Coeur.Fiche fiche) {
+        ((AutoCompleteTextView) produit).setText(fiche.produit(), false);
+        marque.setText(fiche.marque(), false);
+        marqueProposee = fiche.marque();
+        dire("Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
     }
 
     private void valider() {
@@ -109,7 +201,7 @@ public class SaisieActivity extends Activity {
         List<String> cochees = new ArrayList<>();
         for (CheckBox c : enseignes) if (c.isChecked()) cochees.add(c.getText().toString());
         // Identifiant neuf même en modification : une vérification déjà lancée ne doit pas s'y appliquer.
-        Attente saisie = new Attente(UUID.randomUUID().toString(), nom, marque.getText().toString().trim(), max, cochees);
+        Attente saisie = new Attente(UUID.randomUUID().toString(), nom, marque.getText().toString().trim(), ean, max, cochees);
 
         List<Attente> liste = depot.attentes();
         boolean doublon = liste.stream().anyMatch(a ->

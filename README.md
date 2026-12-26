@@ -11,6 +11,10 @@ et montre où ils sont en promo.
 
 - `site/donnees/catalogue.json` : produits et marques proposés pendant la saisie, préparés par `node outils/catalogue.mjs`.
 
+On peut aussi scanner le code-barres ou le QR code d'un emballage. Le code est cherché chez Open Food Facts,
+puis gardé : une promo qui porte le même code est sûre. Dans l'application, le viseur est celui des services
+Google Play. Sur le site, le bouton n'apparaît que si le navigateur sait lire un code (Chrome sur Android).
+
 La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la copie d'un appareil à l'autre.
 
 ## Une étiquette jaune ou en pointillés

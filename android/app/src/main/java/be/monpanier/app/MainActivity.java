@@ -74,8 +74,14 @@ public class MainActivity extends Activity {
         retire = Ui.ligne(this);
         retire.setVisibility(View.GONE);
         racine.addView(retire, Ui.large(this, 8));
-        racine.addView(Ui.bouton(this, "Ajouter un produit", true,
-                v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.large(this, 8));
+        LinearLayout actions = Ui.ligne(this);
+        actions.addView(Ui.bouton(this, "Ajouter un produit", true,
+                v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.place(this, 0, 1, 0));
+        LinearLayout.LayoutParams ps = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
+        ps.setMarginStart(Ui.dp(this, 8));
+        actions.addView(Ui.bouton(this, "Scanner", false,
+                v -> startActivity(new Intent(this, SaisieActivity.class).putExtra("scanner", true))), ps);
+        racine.addView(actions, Ui.large(this, 8));
         racine.addView(Ui.mentionSource(this), Ui.large(this, 0));
         Ui.montrer(this, racine);
     }

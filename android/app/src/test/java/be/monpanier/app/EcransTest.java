@@ -41,12 +41,12 @@ public class EcransTest {
     private static final String FIN = "2099-12-31";
     private Context c;
     private Depot depot;
-    private final Attente pates = new Attente("a", "Spaghetti n° 12 bio", "De Cecco", null, List.of());
-    private final Attente cafe = new Attente("b", "Café moulu", "", 6.0, List.of("Colruyt", "Delhaize"));
-    private final Attente lessive = new Attente("c", "Lessive", "", null, List.of());
+    private final Attente pates = new Attente("a", "Spaghetti n° 12 bio", "De Cecco", "", null, List.of());
+    private final Attente cafe = new Attente("b", "Café moulu", "", "", 6.0, List.of("Colruyt", "Delhaize"));
+    private final Attente lessive = new Attente("c", "Lessive", "", "", null, List.of());
 
     private static Promo promo(String cle, String nom, String enseigne, double prix, double avant, Promo.Niveau n) {
-        return new Promo(cle + "|" + FIN, nom, "", enseigne, prix, avant, 50, null, FIN, false, false, "500 g",
+        return new Promo(cle + "|" + FIN, nom, "", "", enseigne, prix, avant, 50, null, FIN, false, false, "500 g",
                 "par pièce, pour 2 achetés", null, n);
     }
 
@@ -141,6 +141,19 @@ public class EcransTest {
                 List.of(Catalogue.Ligne.de("Nutella", ""))));
         produit.getOnItemClickListener().onItemClick(liste, null, 0, 0);
         assertNull(trouver(a.getWindow().getDecorView(), AutoCompleteTextView.class, "De Cecco"));
+    }
+
+    @Test public void unCodeScanneEstGardeAvecLeProduit() {
+        SaisieActivity a = Robolectric.buildActivity(SaisieActivity.class).setup().get();
+        View v = a.getWindow().getDecorView();
+        a.recevoir("https://www.exemple.be/");
+        assertNull(trouver(v, TextView.class, "Code-barres 8001250008749"));
+        a.recevoir("8001250008749");
+        a.remplir(new Coeur.Fiche("Spaghetti n12", "De Cecco"));
+        assertTrue(trouver(v, TextView.class, "Code-barres 8001250008749").isShown());
+        trouver(v, TextView.class, "Ajouter").performClick();
+        assertEquals("8001250008749", depot.attentes().get(0).ean());
+        assertEquals("De Cecco", depot.attentes().get(0).marque());
     }
 
     @Test public void modifierGardeLaPlace() {
