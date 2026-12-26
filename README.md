@@ -27,7 +27,7 @@ La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la cop
 Belgique et France s'activent séparément dans les Réglages. Les promos françaises sont en bleu et viennent
 d'[Open Prices](https://prices.openfoodfacts.org/) (licence ODbL) : des clients relèvent les prix en rayon. C'est libre mais
 clairsemé, environ 70 promos en deux semaines pour toute la France fin 2026. Aucune source ouverte des folders français
-n'a été trouvée ; chaque produit porte donc un simple lien de recherche dans les catalogues de Bonial, sans rien en recopier.
+n'a été trouvée ; chaque produit porte donc des liens de recherche dans les catalogues Auchan, E.Leclerc ou tous (Bonial), sans rien en recopier.
 
 ## Source des promotions belges
 

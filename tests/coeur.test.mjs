@@ -12,7 +12,7 @@ for (const c of cas.requetes) {
   test(`requetes : ${c.attente.produit}`, () => assert.deepEqual(requetes(c.attente), c.attendu));
 }
 for (const c of cas.codes) test(`code : ${c.lu}`, () => assert.equal(lireCode(c.lu), c.attendu));
-for (const c of cas.catalogues) test(`catalogues : ${c.attendu}`, () => assert.equal(lienCatalogues({ marque: "", ...c.attente }), c.attendu));
+for (const c of cas.catalogues) test(`catalogues : ${c.attendu}`, () => assert.equal(lienCatalogues({ marque: "", ...c.attente }, c.enseigne), c.attendu));
 for (const [i, c] of cas.releves.entries()) {
   test(`releve ${i}`, () => {
     const promo = lireReleve(c.brut);

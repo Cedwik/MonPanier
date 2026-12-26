@@ -219,8 +219,9 @@ export function lireReleve(brut) {
 }
 
 /** Recherche dans les catalogues français de Bonial : leurs adresses par marque ne se devinent pas à coup sûr. */
-export function lienCatalogues(attente) {
-  return `https://www.google.com/search?q=${encodeURIComponent(`site:bonial.fr promo ${attente.marque || attente.produit}`)}`;
+export function lienCatalogues(attente, enseigne = "") {
+  const quoi = ["site:bonial.fr promo", enseigne, attente.marque || attente.produit].filter(Boolean).join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(quoi)}`;
 }
 
 export function nomEnseigne(cle) {

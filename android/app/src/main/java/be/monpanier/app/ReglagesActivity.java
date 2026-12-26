@@ -62,7 +62,10 @@ public class ReglagesActivity extends Activity {
         l.addView(lignePays, Ui.large(this, 4));
         l.addView(erreurPays);
         l.addView(Ui.texte(this, "Les promos françaises sont en bleu. Elles sont relevées en rayon par des clients et restent rares : "
-                + "pour les folders, suivez le lien vers les catalogues sous chaque produit.", 16, R.color.second));
+                + "pour les folders, ouvrez les catalogues ci-dessous ou les liens sous chaque produit.", 16, R.color.second));
+
+        l.addView(Ui.lien(this, "Catalogues des hypers Auchan", "https://www.auchan.fr/catalogue/hypermarche"));
+        l.addView(Ui.lien(this, "Catalogues E.Leclerc à Lille (Bonial)", "https://www.bonial.fr/Lille/E-Leclerc/p-r140"));
 
         l.addView(Ui.gras(this, "Taille des articles", 19, R.color.texte), Ui.large(this, 28));
         RadioGroup tailles = new RadioGroup(this);

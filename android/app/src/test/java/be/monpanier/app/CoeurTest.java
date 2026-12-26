@@ -72,7 +72,7 @@ public class CoeurTest {
 
     @Test public void catalogues() throws Exception {
         for (JSONObject c : cas("catalogues")) {
-            assertEquals(c.getString("attendu"), Coeur.lienCatalogues(Coeur.depuisJson(c.getJSONObject("attente"))));
+            assertEquals(c.getString("attendu"), Coeur.lienCatalogues(Coeur.depuisJson(c.getJSONObject("attente")), c.optString("enseigne")));
         }
     }
 

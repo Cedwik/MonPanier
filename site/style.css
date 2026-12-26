@@ -89,7 +89,9 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .promo.FR, .resume .prix-court.FR { background: var(--france); color: var(--sur-france); }
 .promo.FR.possible, .resume .prix-court.FR.possible { background: none; color: var(--texte); border-color: var(--trait-france); }
 .catalogues { margin: 0 1rem .6rem; }
-.catalogues a { display: inline-block; padding-block: .6rem; }
+.catalogues span { display: block; }
+dialog .catalogues { margin: 0; }
+.catalogues a { display: inline-grid; place-items: center start; min-width: 48px; min-height: 48px; margin-inline-end: .9rem; }
 .probleme { padding: 0 1rem 1rem; color: var(--erreur); }
 /* Taille réduite : une ligne par article, le détail s'ouvre au toucher. */
 .resume { width: 100%; min-height: 56px; padding: .4rem 1rem; border: 0; border-radius: 0; background: none; color: inherit;

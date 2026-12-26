@@ -3,7 +3,7 @@ import { ENSEIGNES, ENSEIGNES_FRANCE, exporter, importer, indexer, lienCatalogue
 import { scanPossible, scanner } from "./scan.js";
 import { ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.5", date: "26/12/2026" };
+const VERSION = { numero: "1.6", date: "26/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
 const CLE_PAYS = "monpanier.pays";
 const CLE_TAILLE = "monpanier.taille";
@@ -125,7 +125,9 @@ function dessinerDetails(a) {
   }
   if (pays.includes("FR")) {
     blocs.push(el("p", { className: "catalogues" },
-      el("a", { href: lienCatalogues(a), target: "_blank", rel: "noopener" }, "Chercher dans les catalogues français")));
+      el("span", {}, "Catalogues français"),
+      ...[["Auchan", "Auchan"], ["E.Leclerc", "E.Leclerc"], ["Tous", ""]].map(([texte, enseigne]) =>
+        el("a", { href: lienCatalogues(a, enseigne), target: "_blank", rel: "noopener" }, texte))));
   }
   if (r?.probleme) blocs.push(el("p", { className: "probleme" }, r.probleme));
   return blocs;

@@ -291,12 +291,14 @@ public class MainActivity extends Activity {
         }
 
         if (depot.pays().contains("FR")) {
-            TextView catalogues = Ui.texte(this, "Chercher dans les catalogues français", 16, R.color.texte);
-            catalogues.setPaintFlags(catalogues.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-            catalogues.setMinHeight(Ui.dp(this, 48));
-            catalogues.setGravity(Gravity.CENTER_VERTICAL);
-            catalogues.setOnClickListener(v -> Ui.ouvrir(this, Coeur.lienCatalogues(a)));
-            corps.addView(catalogues, Ui.large(this, 4));
+            corps.addView(Ui.texte(this, "Catalogues français", 16, R.color.second), Ui.large(this, 12));
+            LinearLayout liens = Ui.ligne(this);
+            for (String enseigne : new String[] {"Auchan", "E.Leclerc", ""}) {
+                TextView lien = Ui.lien(this, enseigne.isEmpty() ? "Tous" : enseigne, Coeur.lienCatalogues(a, enseigne));
+                lien.setPadding(0, 0, Ui.dp(this, 24), 0);
+                liens.addView(lien);
+            }
+            corps.addView(liens);
         }
         LinearLayout outils = Ui.ligne(this);
         Button modifier = Ui.bouton(this, "Modifier", false, v ->

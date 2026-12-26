@@ -61,6 +61,7 @@
   "catalogues": [
     {"attente": {"produit": "Huile d'olive", "marque": "Carapelli"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Carapelli"},
     {"attente": {"produit": "Chocolat", "marque": "Côte d'Or"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20C%C3%B4te%20d'Or"},
+    {"attente": {"produit": "Pâtes", "marque": "De Cecco"}, "enseigne": "E.Leclerc", "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20E.Leclerc%20De%20Cecco"},
     {"attente": {"produit": "Lessive liquide"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Lessive%20liquide"}
   ],
   "fiches": [

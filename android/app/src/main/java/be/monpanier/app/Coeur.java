@@ -271,9 +271,9 @@ final class Coeur {
     }
 
     /** Recherche dans les catalogues français de Bonial : leurs adresses par marque ne se devinent pas à coup sûr. */
-    static String lienCatalogues(Attente a) {
+    static String lienCatalogues(Attente a, String enseigne) {
         return "https://www.google.com/search?q="
-                + Uri.encode("site:bonial.fr promo " + (a.marque().isEmpty() ? a.produit() : a.marque()));
+                + Uri.encode("site:bonial.fr promo " + (enseigne.isEmpty() ? "" : enseigne + " ") + (a.marque().isEmpty() ? a.produit() : a.marque()));
     }
 
     static String nomEnseigne(String cle) {

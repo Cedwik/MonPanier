@@ -188,6 +188,16 @@ final class Ui {
         return "Promotions : " + String.join(", ", r);
     }
 
+    static TextView lien(Activity a, String nom, String adresse) {
+        TextView t = texte(a, nom, 16, R.color.texte);
+        t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        t.setMinHeight(dp(a, 48));
+        t.setMinWidth(dp(a, 48));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setOnClickListener(v -> ouvrir(a, adresse));
+        return t;
+    }
+
     static void ouvrir(Activity a, String lien) {
         try {
             a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lien)));
