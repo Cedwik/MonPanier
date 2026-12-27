@@ -1,9 +1,9 @@
 import { listeDeroulante } from "./choix.js";
-import { ENSEIGNES, ENSEIGNES_FRANCE, exporter, importer, indexer, lienCatalogues, lireCode, marquesDe, memeAttente, memeMagasin, moinsCher, mots, PAYS, suggerer } from "./coeur.js";
+import { contenance, ENSEIGNES, ENSEIGNES_FRANCE, estMonPrix, exporter, importer, indexer, lienCatalogues, lireCode, marquesDe, memeAttente, memeMagasin, memeRecherche, moinsCher, monPrix, mots, PAYS, suggerer } from "./coeur.js";
 import { scanPossible, scanner } from "./scan.js";
 import { dateDuJour, ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.7", date: "27/12/2026" };
+const VERSION = { numero: "1.8", date: "27/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
 const CLE_PAYS = "monpanier.pays";
 const CLE_TAILLE = "monpanier.taille";
@@ -58,11 +58,13 @@ function enregistrer() {
 function prixNormal(a, p) {
   const connus = (normaux[a.id] ?? []).filter((n) => pays.includes(n.pays));
   if (p?.prixAvant != null) connus.push({ ...p, prix: p.prixAvant, debut: p.pays === "FR" ? p.debut : dateDuJour() });
+  if (monPrix(a)) connus.push(monPrix(a));
   return moinsCher(connus, p);
 }
 
 /** « 1,85 € chez Delhaize », avec la date quand le prix n'est pas du jour. */
 function ouNormal(n, promo) {
+  if (estMonPrix(n)) return `${euros(n.prix)}, votre prix`;
   const ici = promo && memeMagasin(n, promo);
   return [
     `${euros(n.prix)} ${ici ? "dans ce magasin" : `chez ${n.enseigne}`}`,
@@ -160,6 +162,11 @@ function dessinerDetails(a) {
       }, reste.length === 1 ? "Voir 1 autre offre" : `Voir ${reste.length} autres offres`));
     }
   }
+  const inconnu = r && (r.trouvees.length ? r.trouvees.some((p) => !prixNormal(a, p)) : !normal);
+  if (inconnu && a.prixNormal == null) {
+    blocs.push(el("button", { type: "button", className: "discret reste", onclick: () => modifier(a, "prix-normal") },
+      "Indiquer le prix normal"));
+  }
   if (pays.includes("FR")) {
     blocs.push(el("p", { className: "catalogues" },
       el("span", {}, "Catalogues français"),
@@ -223,20 +230,23 @@ function remplir(a) {
   $("produit").value = a?.produit ?? "";
   $("marque").value = a?.marque ?? "";
   $("prix").value = a?.prixMax != null ? String(a.prixMax).replace(".", ",") : "";
+  $("prix-normal").value = a?.prixNormal != null ? String(a.prixNormal).replace(".", ",") : "";
+  $("contenance").value = a?.contenance ?? "";
   for (const c of $("enseignes").querySelectorAll("input")) c.checked = a?.enseignes.includes(c.value) ?? false;
-  $("precisions").open = Boolean(a && (a.prixMax != null || a.enseignes.length));
+  $("precisions").open = Boolean(a && (a.prixMax != null || a.prixNormal != null || a.enseignes.length));
   enEdition = a?.id ?? null;
   noterCode(a?.ean ?? "");
   $("etat-scan").textContent = "";
   $("titre-formulaire").textContent = a ? "Modifier ce produit" : TITRE_AJOUT;
   $("valider").textContent = a ? "Enregistrer" : "Ajouter";
   $("abandonner").hidden = !a;
-  $("erreur-produit").textContent = $("erreur-prix").textContent = "";
+  for (const id of ["produit", "prix", "prix-normal", "contenance"]) $(`erreur-${id}`).textContent = "";
 }
 
-function modifier(a) {
+function modifier(a, champ = "produit") {
   remplir(a);
-  $("produit").focus();
+  if (champ !== "produit") $("precisions").open = true;
+  $(champ).focus();
 }
 
 function annoncer(texte, annuler) {
@@ -281,32 +291,48 @@ function ajouterListe(lignes) {
   return nouvelles.length;
 }
 
+/** null si le champ est vide, NaN si ce n'est pas un prix. */
+function lirePrix(id) {
+  const texte = $(id).value.replace("€", "").replace(",", ".").trim();
+  return !texte ? null : Number(texte) > 0 ? Number(texte) : NaN;
+}
+
 $("ajout").addEventListener("submit", (e) => {
   e.preventDefault();
   const produit = $("produit").value.trim();
-  const saisiePrix = $("prix").value.trim().replace(",", ".").replace("€", "").trim();
-  const prixMax = saisiePrix ? Number(saisiePrix) : null;
-  $("erreur-produit").textContent = mots(produit).length ? "" : "Écrivez le nom du produit.";
-  const prixFaux = prixMax !== null && !(prixMax > 0);
-  $("erreur-prix").textContent = prixFaux ? "Écrivez un prix, par exemple 1,50." : "";
-  if (!mots(produit).length) return $("produit").focus();
-  if (prixFaux) { $("precisions").open = true; return $("prix").focus(); }
+  const prixMax = lirePrix("prix");
+  const prixNormalSaisi = lirePrix("prix-normal");
+  const taille = $("contenance").value.trim();
+  const erreurs = {
+    produit: !mots(produit).length && "Écrivez le nom du produit.",
+    prix: Number.isNaN(prixMax) && "Écrivez un prix, par exemple 1,50.",
+    "prix-normal": Number.isNaN(prixNormalSaisi) && "Écrivez un prix, par exemple 1,50.",
+    contenance: taille && !contenance(taille) && "Écrivez une contenance, par exemple 500 g ou 1 l.",
+  };
+  for (const [id, erreur] of Object.entries(erreurs)) $(`erreur-${id}`).textContent = erreur || "";
+  const premiere = Object.keys(erreurs).find((id) => erreurs[id]);
+  if (premiere) {
+    if (premiere !== "produit") $("precisions").open = true;
+    return $(premiere).focus();
+  }
 
   const saisie = {
-    produit, marque: $("marque").value.trim(), ean, prixMax,
+    produit, marque: $("marque").value.trim(), ean, prixMax, prixNormal: prixNormalSaisi, contenance: taille,
     enseignes: [...$("enseignes").querySelectorAll("input:checked")].map((c) => c.value),
   };
   if (attentes.some((a) => a.id !== enEdition && memeAttente(a, saisie))) {
     $("erreur-produit").textContent = "Ce produit est déjà dans votre liste.";
     return $("produit").focus();
   }
-  // Identifiant neuf même en modification : une vérification déjà lancée ne doit pas s'y appliquer.
-  const cible = { id: crypto.randomUUID(), ...saisie };
+  const ancienne = attentes.find((a) => a.id === enEdition);
+  const inchangee = ancienne && memeRecherche(ancienne, saisie);
+  // Identifiant neuf si la recherche change : une vérification déjà lancée ne doit pas s'y appliquer.
+  const cible = { id: inchangee ? ancienne.id : crypto.randomUUID(), ...saisie };
   attentes = enEdition ? attentes.map((a) => (a.id === enEdition ? cible : a)) : [cible, ...attentes];
   remplir(null);
   enregistrer();
   dessiner();
-  verifier([cible]);
+  if (!inchangee) verifier([cible]);
 });
 
 let produitsConnus = [];

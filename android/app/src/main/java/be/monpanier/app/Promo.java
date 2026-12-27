@@ -5,6 +5,12 @@ record Promo(String cle, String nom, String marque, String ean, String enseigne,
              Integer reduction, String debut, String fin, boolean aVenir, boolean bio, String quantite,
              String condition, String lien, Niveau niveau) {
 
+    static final String MOI = "moi";
+
+    boolean estMonPrix() {
+        return cle.equals(MOI);
+    }
+
     boolean enFrance() {
         return pays.equals("FR");
     }

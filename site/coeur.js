@@ -275,6 +275,19 @@ export function prixNormaux(attente, promos, releves, anciens, aujourdhui) {
   return [...parMagasin.values()];
 }
 
+const MOI = "moi";
+
+/** Le prix normal écrit à la main par l'utilisateur, au format des autres prix normaux. */
+export const monPrix = (attente) => (attente.prixNormal == null ? null : {
+  cle: MOI, nom: attente.produit, ean: "", enseigne: "", pays: "", ville: "",
+  prix: attente.prixNormal, quantite: attente.contenance ?? "", niveau: "exact",
+});
+export const estMonPrix = (n) => n.cle === MOI;
+
+/** Rien n'a changé dans ce qu'on cherche : les promos et les prix déjà lus restent valables. */
+export const memeRecherche = (a, b) => ["produit", "marque", "ean", "prixMax"].every((c) => a[c] === b[c])
+  && a.enseignes.join() === b.enseignes.join();
+
 /** Le prix normal le moins cher : pour la même contenance que cette promo, ou au kilo ou au litre sans promo. */
 export function moinsCher(normaux, promo = null) {
   if (promo) {
@@ -283,11 +296,14 @@ export function moinsCher(normaux, promo = null) {
       if (memeMagasin(n, promo) && n.ean === promo.ean && n.nom === promo.nom) return true;
       const lue = contenance(n.quantite);
       const egales = voulue && lue && voulue.base === lue.base && Math.abs(voulue.valeur - lue.valeur) < 0.01 * lue.valeur;
+      if (estMonPrix(n)) return egales || !voulue || !lue;
       if (promo.ean && n.ean === promo.ean) return egales || !voulue || !lue;
       return egales && n.niveau === "exact" && promo.niveau === "exact";
     }).sort((a, b) => a.prix - b.prix)[0] ?? null;
   }
   const surs = normaux.filter((n) => n.niveau === "exact");
+  const moi = surs.find(estMonPrix);
+  if (moi && !contenance(moi.quantite)) return moi; // sans contenance, rien à comparer au kilo
   const mesures = surs.filter((n) => contenance(n.quantite));
   const valeur = (n) => (mesures.length ? n.prix / contenance(n.quantite).valeur : n.prix);
   return (mesures.length ? mesures : surs).sort((a, b) => valeur(a) - valeur(b))[0] ?? null;
@@ -361,7 +377,8 @@ export function lireFiche(fiche) {
 
 /** Liste transportable d'un appareil à l'autre, sans compte ni serveur. */
 export function exporter(attentes) {
-  const utile = attentes.map(({ produit, marque, ean, prixMax, enseignes }) => ({ produit, marque, ean, prixMax, enseignes }));
+  const utile = attentes.map(({ produit, marque, ean, prixMax, prixNormal, contenance: taille, enseignes }) =>
+    ({ produit, marque, ean, prixMax, prixNormal, contenance: taille, enseignes }));
   const octets = new TextEncoder().encode(JSON.stringify(utile));
   return btoa(String.fromCharCode(...octets)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -376,6 +393,8 @@ export function importer(texte) {
     marque: String(l.marque ?? "").slice(0, 60),
     ean: lireCode(l.ean) ?? "",
     prixMax: nombre(l.prixMax),
+    prixNormal: nombre(l.prixNormal),
+    contenance: String(l.contenance ?? "").slice(0, 20),
     enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => [...ENSEIGNES, ...ENSEIGNES_FRANCE].includes(e)) : [],
   }));
 }

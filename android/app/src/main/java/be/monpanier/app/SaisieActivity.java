@@ -40,8 +40,12 @@ public class SaisieActivity extends Activity {
     private LinearLayout ligneCode;
     private TextView texteCode;
     private EditText prix;
+    private EditText prixNormal;
+    private EditText contenance;
     private TextView erreurProduit;
     private TextView erreurPrix;
+    private TextView erreurPrixNormal;
+    private TextView erreurContenance;
     private final List<CheckBox> enseignes = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
@@ -79,10 +83,13 @@ public class SaisieActivity extends Activity {
             }
         });
         marque.setFilters(new InputFilter[] {new InputFilter.LengthFilter(60)});
-        prix = Ui.champ(champs, "Prix maximum, en euros (facultatif)",
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        prix.setKeyListener(DigitsKeyListener.getInstance("0123456789,."));
+        prix = champPrix(champs, "Prix maximum, en euros (facultatif)");
         erreurPrix = Ui.erreur(champs);
+        prixNormal = champPrix(champs, "Prix normal, en euros (pour voir la différence)");
+        erreurPrixNormal = Ui.erreur(champs);
+        contenance = Ui.champ(champs, "Prix normal pour quelle contenance ? (ex. 500 g)", InputType.TYPE_CLASS_TEXT);
+        contenance.setFilters(new InputFilter[] {new InputFilter.LengthFilter(20)});
+        erreurContenance = Ui.erreur(champs);
         champs.addView(Ui.gras(this, "Enseignes (aucune cochée : toutes)", 16, R.color.texte), Ui.large(this, 16));
         List<String> noms = new ArrayList<>(Coeur.ENSEIGNES);
         if (depot.pays().contains("FR") || (ancienne != null
@@ -104,6 +111,8 @@ public class SaisieActivity extends Activity {
             choixProduit.setText(ancienne.produit(), false);
             marque.setText(ancienne.marque(), false);
             if (ancienne.prixMax() != null) prix.setText(String.valueOf(ancienne.prixMax()).replace('.', ','));
+            if (ancienne.prixNormal() != null) prixNormal.setText(String.valueOf(ancienne.prixNormal()).replace('.', ','));
+            contenance.setText(ancienne.contenance());
             for (CheckBox c : enseignes) c.setChecked(ancienne.enseignes().contains(c.getText().toString()));
         }
 
@@ -134,6 +143,7 @@ public class SaisieActivity extends Activity {
         produit.requestFocus();
         if (b != null && b.getBoolean("recherche")) chercher(ean);
         if (b == null && getIntent().getBooleanExtra("scanner", false)) scanner();
+        if (b == null && getIntent().getBooleanExtra("prixNormal", false)) prixNormal.requestFocus();
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
@@ -216,23 +226,38 @@ public class SaisieActivity extends Activity {
                 : "Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
     }
 
+    private static EditText champPrix(LinearLayout champs, String libelle) {
+        EditText e = Ui.champ(champs, libelle, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        e.setKeyListener(DigitsKeyListener.getInstance("0123456789,."));
+        return e;
+    }
+
+    /** null si le champ est vide, NaN si ce n'est pas un prix. */
+    private static Double lirePrix(EditText champ) {
+        String t = champ.getText().toString().trim().replace(',', '.');
+        if (t.isEmpty()) return null;
+        try {
+            double v = Double.parseDouble(t);
+            return v > 0 ? v : Double.NaN;
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private static boolean estFaux(Double prix) {
+        return prix != null && prix.isNaN();
+    }
+
     private void valider() {
         String nom = produit.getText().toString().trim();
-        String saisiePrix = prix.getText().toString().trim().replace(',', '.');
-        Double max = null;
-        boolean prixFaux = false;
-        if (!saisiePrix.isEmpty()) {
-            try {
-                max = Double.valueOf(saisiePrix);
-                prixFaux = max <= 0;
-            } catch (NumberFormatException e) {
-                prixFaux = true;
-            }
-        }
+        Double max = lirePrix(prix);
+        Double normal = lirePrix(prixNormal);
+        String taille = contenance.getText().toString().trim();
         List<String> cochees = new ArrayList<>();
         for (CheckBox c : enseignes) if (c.isChecked()) cochees.add(c.getText().toString());
-        // Identifiant neuf même en modification : une vérification déjà lancée ne doit pas s'y appliquer.
-        Attente saisie = new Attente(UUID.randomUUID().toString(), nom, marque.getText().toString().trim(), ean, max, cochees);
+        Attente lue = new Attente("", nom, marque.getText().toString().trim(), ean, max, normal, taille, cochees);
+        // Identifiant neuf si la recherche change : une vérification déjà lancée ne doit pas s'y appliquer.
+        Attente saisie = lue.avecId(ancienne != null && ancienne.memeRecherche(lue) ? ancienne.id() : UUID.randomUUID().toString());
 
         List<Attente> liste = depot.attentes();
         boolean doublon = liste.stream().anyMatch(a ->
@@ -240,13 +265,15 @@ public class SaisieActivity extends Activity {
         String probleme = Coeur.mots(nom).isEmpty() ? "Écrivez le nom du produit."
                 : doublon ? "Ce produit est déjà dans votre liste." : null;
         Ui.afficher(erreurProduit, probleme);
-        Ui.afficher(erreurPrix, prixFaux ? "Écrivez un prix, par exemple 1,50." : null);
-        if (probleme != null) {
-            produit.requestFocus();
-            return;
-        }
-        if (prixFaux) {
-            prix.requestFocus();
+        String prixFaux = "Écrivez un prix, par exemple 1,50.";
+        Ui.afficher(erreurPrix, estFaux(max) ? prixFaux : null);
+        Ui.afficher(erreurPrixNormal, estFaux(normal) ? prixFaux : null);
+        boolean tailleFausse = !taille.isEmpty() && Coeur.contenance(taille) == null;
+        Ui.afficher(erreurContenance, tailleFausse ? "Écrivez une contenance, par exemple 500 g ou 1 l." : null);
+        EditText aCorriger = probleme != null ? produit : estFaux(max) ? prix : estFaux(normal) ? prixNormal
+                : tailleFausse ? contenance : null;
+        if (aCorriger != null) {
+            aCorriger.requestFocus();
             return;
         }
         if (ancienne == null) liste.add(0, saisie);

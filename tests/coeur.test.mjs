@@ -59,7 +59,7 @@ test("trouver : le sûr avant le possible, sans doublon", () => {
   assert.deepEqual(r.map((x) => [x.cle, x.niveau]), [["b", "exact"], ["a", "possible"]]);
 });
 test("la liste survit à l'export", () => {
-  const liste = [{ produit: "Pâtes n° 12 œuf", marque: "De Cecco", ean: "8001250008749", prixMax: 1.5, enseignes: ["Intermarché"] }];
+  const liste = [{ produit: "Pâtes n° 12 œuf", marque: "De Cecco", ean: "8001250008749", prixMax: 1.5, prixNormal: 2.1, contenance: "500 g", enseignes: ["Intermarché"] }];
   assert.deepEqual(importer(`https://exemple.be/#liste=${exporter(liste)}`), liste);
   assert.throws(() => importer("n'importe quoi"));
 });

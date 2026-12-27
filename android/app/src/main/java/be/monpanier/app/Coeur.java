@@ -353,12 +353,16 @@ final class Coeur {
                 if (n.memeMagasin(promo) && n.ean().equals(promo.ean()) && n.nom().equals(promo.nom())) return true;
                 Contenance lue = contenance(n.quantite());
                 boolean egales = voulue != null && lue != null && voulue.egale(lue);
+                if (n.estMonPrix()) return egales || voulue == null || lue == null;
                 if (!promo.ean().isEmpty() && n.ean().equals(promo.ean())) return egales || voulue == null || lue == null;
                 return egales && n.niveau() == Promo.Niveau.EXACT && promo.niveau() == Promo.Niveau.EXACT;
             }).min(Comparator.comparing(Promo::prix)).orElse(null);
         }
         List<Promo> surs = new ArrayList<>(normaux);
         surs.removeIf(n -> n.niveau() != Promo.Niveau.EXACT);
+        for (Promo n : surs) {
+            if (n.estMonPrix() && contenance(n.quantite()) == null) return n; // sans contenance, rien à comparer au kilo
+        }
         List<Promo> mesures = new ArrayList<>(surs);
         mesures.removeIf(n -> contenance(n.quantite()) == null);
         return mesures.isEmpty() ? surs.stream().min(Comparator.comparing(Promo::prix)).orElse(null)
@@ -372,6 +376,7 @@ final class Coeur {
     static JSONObject versJson(Attente a) throws JSONException {
         return new JSONObject().put("produit", a.produit()).put("marque", a.marque()).put("ean", a.ean())
                 .put("prixMax", a.prixMax() == null ? JSONObject.NULL : a.prixMax())
+                .put("prixNormal", a.prixNormal() == null ? JSONObject.NULL : a.prixNormal()).put("contenance", a.contenance())
                 .put("enseignes", new JSONArray(a.enseignes()));
     }
 
@@ -385,7 +390,8 @@ final class Coeur {
         String id = texte(o, "id");
         String ean = lireCode(texte(o, "ean"));
         return new Attente(id.isEmpty() ? UUID.randomUUID().toString() : id, limiter(texte(o, "produit"), 80),
-                limiter(texte(o, "marque"), 60), ean == null ? "" : ean, nombre(o, "prixMax"), enseignes);
+                limiter(texte(o, "marque"), 60), ean == null ? "" : ean, nombre(o, "prixMax"),
+                nombre(o, "prixNormal"), limiter(texte(o, "contenance"), 20), enseignes);
     }
 
     // QR code « GS1 Digital Link » (https://…/01/05412345678908) ou Data Matrix (01 suivi de 14 chiffres).

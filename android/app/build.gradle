@@ -8,8 +8,8 @@ android {
         applicationId = "be.monpanier.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
         buildConfigField "String", "DATE_VERSION", '"27/12/2026"'
     }
     // Le catalogue de noms est partagé avec le site.

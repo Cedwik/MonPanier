@@ -128,6 +128,29 @@ public class EcransTest {
         assertTrue(t, t.contains("prix normal 7,99 €") && t.contains("Pas de promo pour le moment, prix normal 4,50 €"));
     }
 
+    @Test public void ecrireSonPrixNormal() throws Exception {
+        depot.noter("c", new Depot.Resultat(System.currentTimeMillis(), List.of(new Promo("z|" + FIN, "Wasmiddel", "", "", "Aldi", "BE",
+                "", 4.0, null, null, null, FIN, false, false, "1 l", "", null, Promo.Niveau.EXACT)), false));
+        depot.enregistrer(List.of(lessive));
+        MainActivity liste = Robolectric.buildActivity(MainActivity.class).setup().get();
+        String t = montrer(liste, "prix-inconnu");
+        assertTrue(t, t.contains("Prix normal inconnu pour ce format."));
+        trouver(liste.getWindow().getDecorView(), TextView.class, "Indiquer le prix normal").performClick();
+
+        SaisieActivity a = Robolectric.buildActivity(SaisieActivity.class,
+                Shadows.shadowOf(liste).getNextStartedActivity()).setup().get();
+        EditText champ = (EditText) a.getWindow().getDecorView().findFocus();
+        champ.setText("6,50");
+        montrer(a, "saisie-prix-normal");
+        trouver(a.getWindow().getDecorView(), TextView.class, "Enregistrer").performClick();
+
+        Attente lue = depot.attentes().get(0);
+        assertEquals("c", lue.id()); // les promos déjà lues restent
+        assertEquals((Double) 6.5, lue.prixNormal());
+        t = montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "prix-ecrit").replace('\u00a0', ' ');
+        assertTrue(t, t.contains("Prix normal le moins cher : 6,50 €, votre prix.") && t.contains("La promo est 2,50 € moins chère."));
+    }
+
     private void ajouterPromoFrancaise() {
         Depot.Resultat r = depot.resultat("a");
         List<Promo> promos = new ArrayList<>();

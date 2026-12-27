@@ -56,7 +56,7 @@ public class CoeurTest {
     }
 
     private static Promo normal(JSONObject o) throws Exception {
-        return new Promo("", o.getString("nom"), "", o.getString("ean"), o.getString("enseigne"), "BE", "", o.getDouble("prix"), null, null,
+        return new Promo(o.optString("cle"), o.getString("nom"), "", o.getString("ean"), o.getString("enseigne"), "BE", "", o.getDouble("prix"), null, null,
                 "2026-12-27", null, false, false, o.getString("quantite"), "", null,
                 Promo.Niveau.valueOf(o.getString("niveau").toUpperCase(java.util.Locale.ROOT)));
     }

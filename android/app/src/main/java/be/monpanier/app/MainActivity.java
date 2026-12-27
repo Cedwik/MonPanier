@@ -217,6 +217,7 @@ public class MainActivity extends Activity {
         if (p != null && p.prixAvant() != null) {
             normaux.add(p.normale(p.prixAvant(), p.enFrance() ? p.debut() : Source.aujourdhui(), p.niveau()));
         }
+        if (a.monPrix() != null) normaux.add(a.monPrix());
         return Coeur.moinsCher(normaux, p);
     }
 
@@ -305,6 +306,12 @@ public class MainActivity extends Activity {
             if (normal != null) {
                 corps.addView(Ui.texte(this, "Prix normal le moins cher : " + Ui.ouNormal(normal, null)
                         + (normal.quantite().isEmpty() ? "." : " (" + normal.quantite() + ")."), 16, R.color.texte));
+            }
+            boolean inconnu = r.trouvees().isEmpty() ? normal == null
+                    : r.trouvees().stream().anyMatch(p -> moinsCher(a, p) == null);
+            if (inconnu && a.prixNormal() == null) {
+                corps.addView(Ui.bouton(this, "Indiquer le prix normal", false, v -> startActivity(
+                        new Intent(this, SaisieActivity.class).putExtra("id", a.id()).putExtra("prixNormal", true))), Ui.large(this, 12));
             }
         }
 

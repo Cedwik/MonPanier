@@ -182,6 +182,7 @@ final class Ui {
 
     /** « 1,85 € chez Delhaize », avec la date quand le prix n'est pas du jour. */
     static String ouNormal(Promo n, Promo promo) {
+        if (n.estMonPrix()) return euros(n.prix()) + ", votre prix";
         List<String> r = new ArrayList<>();
         boolean ici = promo != null && n.memeMagasin(promo);
         r.add(euros(n.prix()) + (ici ? " dans ce magasin" : " chez " + n.enseigne()));

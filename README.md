@@ -27,7 +27,8 @@ La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la cop
 Sous chaque promo : le prix hors promo le moins cher connu pour la même contenance, et l'écart. Il vient du prix d'avant des
 promos (PrijsProfeet), des relevés en rayon d'Open Prices pour le code-barres, et de ceux que l'appareil a déjà vus depuis six
 mois. Le prix en rayon de tout l'assortiment belge existe chez PrijsProfeet, mais dans une formule payante : une enseigne qui n'a
-jamais eu ce produit en promo peut donc manquer.
+jamais eu ce produit en promo peut donc manquer. L'utilisateur peut écrire lui-même un prix normal et sa contenance ; ce prix
+entre dans la comparaison comme les autres.
 
 ## Pays
 

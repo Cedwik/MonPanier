@@ -41,11 +41,21 @@
     </div>
     <p id="code" class="code" hidden><span></span> <button type="button" class="discret">Oublier</button></p>
     <details id="precisions">
-      <summary>Prix maximum et enseignes</summary>
+      <summary>Prix et enseignes</summary>
       <div class="champ">
         <label for="prix">Prix maximum, en euros</label>
         <input id="prix" name="prix" inputmode="decimal" aria-describedby="erreur-prix">
         <p class="erreur" id="erreur-prix" role="alert"></p>
+      </div>
+      <div class="champ">
+        <label for="prix-normal">Prix normal, en euros <span>(pour voir la différence)</span></label>
+        <input id="prix-normal" name="prix-normal" inputmode="decimal" aria-describedby="erreur-prix-normal">
+        <p class="erreur" id="erreur-prix-normal" role="alert"></p>
+      </div>
+      <div class="champ">
+        <label for="contenance">Pour quelle contenance ? <span>(ex. 500 g)</span></label>
+        <input id="contenance" name="contenance" maxlength="20" aria-describedby="erreur-contenance">
+        <p class="erreur" id="erreur-contenance" role="alert"></p>
       </div>
       <fieldset>
         <legend>Enseignes <span>(aucune cochée : toutes)</span></legend>
