@@ -2,9 +2,13 @@ package be.monpanier.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -21,7 +25,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Le rayon : chaque produit attendu est une étiquette, jaune quand la promo est là. */
 public class MainActivity extends Activity {
@@ -31,10 +37,13 @@ public class MainActivity extends Activity {
     private Depot depot;
     private List<Attente> attentes = new ArrayList<>();
     private final Etiquettes etiquettes = new Etiquettes();
+    private ListView liste;
     private TextView etat;
+    private TextView source;
     private Button verifier;
     private LinearLayout retire;
     private boolean enCours;
+    private final Set<String> ouverts = new HashSet<>(); // articles dépliés en taille réduite
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -55,10 +64,9 @@ public class MainActivity extends Activity {
         ligneEtat.addView(verifier);
         racine.addView(ligneEtat, Ui.large(this, 12));
 
-        ListView liste = new ListView(this);
+        liste = new ListView(this);
         liste.setDivider(null);
         liste.setVerticalScrollBarEnabled(false);
-        liste.setDividerHeight(Ui.dp(this, 14));
         liste.setSelector(android.R.color.transparent);
         liste.setAdapter(etiquettes);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
@@ -74,14 +82,23 @@ public class MainActivity extends Activity {
         retire = Ui.ligne(this);
         retire.setVisibility(View.GONE);
         racine.addView(retire, Ui.large(this, 8));
-        racine.addView(Ui.bouton(this, "Ajouter un produit", true,
-                v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.large(this, 8));
-        racine.addView(Ui.mentionSource(this), Ui.large(this, 0));
+        LinearLayout actions = Ui.ligne(this);
+        actions.addView(Ui.bouton(this, "Ajouter un produit", true,
+                v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.place(this, 0, 1, 0));
+        LinearLayout.LayoutParams ps = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
+        ps.setMarginStart(Ui.dp(this, 8));
+        actions.addView(Ui.bouton(this, "Scanner", false,
+                v -> startActivity(new Intent(this, SaisieActivity.class).putExtra("scanner", true))), ps);
+        racine.addView(actions, Ui.large(this, 8));
+        source = Ui.mentionSource(this);
+        racine.addView(source, Ui.large(this, 0));
         Ui.montrer(this, racine);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        source.setText(Ui.sources(this));
+        liste.setDividerHeight(Ui.dp(this, depot.tailleReduite() ? 6 : 14));
         dessiner();
         ControleService.programmer(this);
         List<Attente> aLire = new ArrayList<>();
@@ -135,13 +152,21 @@ public class MainActivity extends Activity {
         etiquettes.notifyDataSetChanged();
     }
 
+    private void demanderRetrait(Attente a) {
+        new AlertDialog.Builder(this)
+                .setMessage("Retirer « " + a.produit() + " » de la liste ?")
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Retirer", (d, n) -> retirer(a))
+                .show();
+    }
+
     private void retirer(Attente a) {
-        List<Attente> liste = depot.attentes();
+        List<Attente> gardees = depot.attentes();
         int place = 0;
-        while (place < liste.size() && !liste.get(place).id().equals(a.id())) place++;
-        if (place == liste.size()) return;
-        liste.remove(place);
-        depot.enregistrer(liste);
+        while (place < gardees.size() && !gardees.get(place).id().equals(a.id())) place++;
+        if (place == gardees.size()) return;
+        gardees.remove(place);
+        depot.enregistrer(gardees);
         ControleService.programmer(this);
         dessiner();
 
@@ -176,6 +201,72 @@ public class MainActivity extends Activity {
     private View etiquette(Attente a, boolean paire) {
         LinearLayout bloc = Ui.colonne(this);
         bloc.setBackgroundColor(getColor(paire ? R.color.surface_paire : R.color.surface));
+        boolean reduite = depot.tailleReduite();
+        if (reduite) bloc.addView(resume(a));
+        if (!reduite || ouverts.contains(a.id())) bloc.addView(details(a));
+        View rail = new View(this);
+        rail.setBackgroundColor(getColor(R.color.rail));
+        bloc.addView(rail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(this, reduite ? 4 : 7)));
+        return bloc;
+    }
+
+    private Promo moinsCher(Attente a, Promo p) {
+        Set<String> pays = depot.pays();
+        List<Promo> normaux = new ArrayList<>(depot.normaux(a.id()));
+        normaux.removeIf(n -> !pays.contains(n.pays()));
+        if (p != null && p.prixAvant() != null) {
+            normaux.add(p.normale(p.prixAvant(), p.enFrance() ? p.debut() : Source.aujourdhui(), p.niveau()));
+        }
+        if (a.monPrix() != null) normaux.add(a.monPrix());
+        return Coeur.moinsCher(normaux, p);
+    }
+
+    /** Ligne unique de la taille réduite ; le détail s'ouvre au toucher. */
+    private View resume(Attente a) {
+        Depot.Resultat r = depot.resultat(a.id());
+        Promo p = r == null || r.trouvees().isEmpty() ? null : r.trouvees().get(0);
+        List<String> infos = new ArrayList<>();
+        if (p != null) {
+            infos.add(Ui.magasin(p));
+            if (!p.ville().isEmpty()) infos.add(p.ville());
+            if (!p.condition().isEmpty()) infos.add(p.condition());
+            if (p.aVenir() && p.debut() != null) infos.add("à partir du " + Ui.date(p.debut()));
+            if (p.niveau() == Promo.Niveau.POSSIBLE) infos.add("à vérifier");
+        } else if (r != null) {
+            infos.add(r.probleme() ? "Vérification impossible" : "Pas de promo pour le moment");
+        } else if (!a.marque().isEmpty()) {
+            infos.add(a.marque());
+        }
+        Promo normal = r == null ? null : moinsCher(a, p);
+        if (normal != null) infos.add("prix normal " + Ui.euros(normal.prix()));
+        LinearLayout l = Ui.ligne(this);
+        l.setMinimumHeight(Ui.dp(this, 56));
+        l.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
+        l.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.onde)), null, new ColorDrawable(0xffffffff)));
+        LinearLayout textes = Ui.colonne(this);
+        textes.addView(Ui.gras(this, a.produit(), 17, R.color.texte));
+        if (!infos.isEmpty()) textes.addView(Ui.texte(this, String.join(", ", infos), 15, R.color.second));
+        l.addView(textes, Ui.place(this, 0, 1, 0));
+        if (p != null) {
+            TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), 25);
+            if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
+            prix.setTextColor(getColor(encre(p)));
+            prix.setGravity(Gravity.CENTER);
+            prix.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+            prix.setBackground(fondPromo(p, 8));
+            LinearLayout.LayoutParams pp = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
+            pp.setMarginStart(Ui.dp(this, 12));
+            l.addView(prix, pp);
+        }
+        if (Build.VERSION.SDK_INT >= 30) l.setStateDescription(ouverts.contains(a.id()) ? "Détails affichés" : "Détails masqués");
+        l.setOnClickListener(v -> {
+            if (!ouverts.remove(a.id())) ouverts.add(a.id());
+            etiquettes.notifyDataSetChanged();
+        });
+        return l;
+    }
+
+    private View details(Attente a) {
         LinearLayout corps = Ui.colonne(this);
         int m = Ui.dp(this, 16);
         corps.setPadding(m, m, m, m);
@@ -190,7 +281,7 @@ public class MainActivity extends Activity {
         Depot.Resultat r = depot.resultat(a.id());
         if (r != null) {
             List<Promo> visibles = r.trouvees().subList(0, Math.min(MAX_VISIBLES, r.trouvees().size()));
-            for (Promo p : visibles) corps.addView(promo(p), Ui.large(this, 12));
+            for (Promo p : visibles) corps.addView(promo(p, a), Ui.large(this, 12));
             int reste = r.trouvees().size() - visibles.size();
             if (reste > 0) {
                 Button plus = Ui.bouton(this, reste == 1 ? "Voir 1 autre offre" : "Voir " + reste + " autres offres",
@@ -199,60 +290,90 @@ public class MainActivity extends Activity {
                     int place = corps.indexOfChild(plus);
                     corps.removeView(plus);
                     for (Promo p : r.trouvees().subList(MAX_VISIBLES, r.trouvees().size())) {
-                        corps.addView(promo(p), place++, Ui.large(this, 12));
+                        corps.addView(promo(p, a), place++, Ui.large(this, 12));
                     }
                 });
                 corps.addView(plus, Ui.large(this, 12));
             }
             if (r.probleme()) {
-                corps.addView(Ui.texte(this, "PrijsProfeet n'a pas répondu. Vérifiez votre connexion, puis touchez « Vérifier ».",
+                corps.addView(Ui.texte(this, "Une source de promotions n'a pas répondu. Vérifiez votre connexion, puis touchez « Vérifier ».",
                         16, R.color.erreur), Ui.large(this, 8));
             } else if (r.trouvees().isEmpty()) {
                 corps.addView(Ui.texte(this, "Pas de promo pour le moment.", 16, R.color.second));
             }
+            // Aucune promo comparable à un prix normal : on montre au moins celui du produit.
+            Promo normal = r.trouvees().stream().allMatch(p -> moinsCher(a, p) == null) ? moinsCher(a, null) : null;
+            if (normal != null) {
+                corps.addView(Ui.texte(this, "Prix normal le moins cher : " + Ui.ouNormal(normal, null)
+                        + (normal.quantite().isEmpty() ? "." : " (" + normal.quantite() + ")."), 16, R.color.texte));
+            }
+            boolean inconnu = r.trouvees().isEmpty() ? normal == null
+                    : r.trouvees().stream().anyMatch(p -> moinsCher(a, p) == null);
+            if (inconnu && a.prixNormal() == null) {
+                corps.addView(Ui.bouton(this, "Indiquer le prix normal", false, v -> startActivity(
+                        new Intent(this, SaisieActivity.class).putExtra("id", a.id()).putExtra("prixNormal", true))), Ui.large(this, 12));
+            }
         }
 
+        if (depot.pays().contains("FR")) {
+            corps.addView(Ui.texte(this, "Catalogues français", 16, R.color.second), Ui.large(this, 12));
+            LinearLayout liens = Ui.ligne(this);
+            for (String enseigne : new String[] {"Auchan", "E.Leclerc", ""}) {
+                TextView lien = Ui.lien(this, enseigne.isEmpty() ? "Tous" : enseigne, Coeur.lienCatalogues(a, enseigne));
+                lien.setPadding(0, 0, Ui.dp(this, 24), 0);
+                liens.addView(lien);
+            }
+            corps.addView(liens);
+        }
         LinearLayout outils = Ui.ligne(this);
         Button modifier = Ui.bouton(this, "Modifier", false, v ->
                 startActivity(new Intent(this, SaisieActivity.class).putExtra("id", a.id())));
         modifier.setContentDescription("Modifier " + a.produit());
-        Button retirer = Ui.bouton(this, "Retirer", false, v -> retirer(a));
+        Button retirer = Ui.bouton(this, "Retirer", false, v -> demanderRetrait(a));
         retirer.setContentDescription("Retirer " + a.produit());
         outils.addView(modifier);
         LinearLayout.LayoutParams ecart = Ui.place(this, LayoutParams.WRAP_CONTENT, 0, 0);
         ecart.setMarginStart(Ui.dp(this, 8));
         outils.addView(retirer, ecart);
-        corps.addView(outils, Ui.large(this, 12));
-        bloc.addView(corps);
-
-        View rail = new View(this);
-        rail.setBackgroundColor(getColor(R.color.rail));
-        bloc.addView(rail, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(this, 7)));
-        return bloc;
+        corps.addView(outils, Ui.large(this, 8));
+        return corps;
     }
 
-    private View promo(Promo p) {
+    private static int encre(Promo p) {
+        return p.niveau() == Promo.Niveau.POSSIBLE ? R.color.texte : p.enFrance() ? R.color.sur_france : R.color.sur_promo;
+    }
+
+    /** Promo sûre : jaune en Belgique, bleu en France. À vérifier : pointillés. */
+    private GradientDrawable fondPromo(Promo p, int rayon) {
+        GradientDrawable fond = new GradientDrawable();
+        float r = Ui.dp(this, rayon);
+        fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
+        if (p.niveau() == Promo.Niveau.EXACT) fond.setColor(getColor(p.enFrance() ? R.color.france : R.color.promo));
+        else fond.setStroke(Ui.dp(this, 2), getColor(p.enFrance() ? R.color.trait_france : R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
+        return fond;
+    }
+
+    private View promo(Promo p, Attente a) {
         boolean sur = p.niveau() == Promo.Niveau.EXACT;
-        int encre = sur ? R.color.sur_promo : R.color.texte;
+        int encre = encre(p);
         LinearLayout l = Ui.colonne(this);
         int m = Ui.dp(this, 14);
         l.setPadding(m, m, m, m);
-        GradientDrawable fond = new GradientDrawable();
-        float r = Ui.dp(this, 14);
-        fond.setCornerRadii(new float[] {0, 0, 0, 0, r, r, 0, 0});
-        if (sur) fond.setColor(getColor(R.color.promo));
-        else fond.setStroke(Ui.dp(this, 2), getColor(R.color.filet), Ui.dp(this, 6), Ui.dp(this, 4));
-        l.setBackground(fond);
+        l.setBackground(fondPromo(p, 14));
 
         TextView prix = Ui.titre(this, p.prix() == null ? "Promo" : Ui.euros(p.prix()), sur ? 52 : 36);
         if (Build.VERSION.SDK_INT >= 28) prix.setAccessibilityHeading(false);
         prix.setTextColor(getColor(encre));
         l.addView(prix);
-        l.addView(Ui.gras(this, p.enseigne(), 18, encre), Ui.large(this, 4));
+        l.addView(Ui.gras(this, Ui.magasin(p), 18, encre), Ui.large(this, 4));
         l.addView(Ui.texte(this, p.quantite().isEmpty() ? p.nom() : p.nom() + ", " + p.quantite().replace(' ', '\u00a0'), 16, encre));
         if (!p.condition().isEmpty()) l.addView(Ui.gras(this, "Prix " + p.condition(), 16, encre));
         String avant = Ui.avant(p);
         if (!avant.isEmpty()) l.addView(Ui.texte(this, avant, 15, encre));
+        Promo normal = moinsCher(a, p);
+        l.addView(Ui.texte(this, normal == null ? "Prix normal inconnu pour ce format."
+                : "Prix normal le moins cher : " + Ui.ouNormal(normal, p) + ".", 16, encre), Ui.large(this, 6));
+        if (normal != null && p.prix() != null) l.addView(Ui.gras(this, Ui.ecart(normal, p), 16, encre));
         String periode = Ui.periode(p);
         if (!periode.isEmpty()) {
             l.addView(Ui.texte(this, periode.substring(0, 1).toUpperCase(Ui.BELGE) + periode.substring(1), 16, encre));

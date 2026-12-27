@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.view.WindowInsets;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -25,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Constructeurs de vues : tailles, polices et formes communes à tous les écrans. */
 final class Ui {
@@ -112,9 +114,28 @@ final class Ui {
 
     /** Champ avec libellé au-dessus, ajouté à la colonne. */
     static EditText champ(LinearLayout colonne, String libelle, int type) {
+        return champ(colonne, libelle, type, new EditText(colonne.getContext()));
+    }
+
+    /** Champ qui propose une liste déroulante pendant la saisie ; le texte libre reste accepté. */
+    static AutoCompleteTextView champAvecChoix(LinearLayout colonne, String libelle, ChoixAdapter choix) {
+        Context c = colonne.getContext();
+        AutoCompleteTextView e = champ(colonne, libelle, TEXTE_COURT, new AutoCompleteTextView(c));
+        e.setSingleLine(true);
+        e.setMinHeight(dp(c, 48)); // setSingleLine efface la hauteur minimale
+        e.setThreshold(2);
+        e.setAdapter(choix);
+        GradientDrawable fond = new GradientDrawable();
+        fond.setColor(c.getColor(R.color.surface));
+        fond.setStroke(dp(c, 1), c.getColor(R.color.filet));
+        e.setDropDownBackgroundDrawable(fond);
+        e.setDropDownVerticalOffset(dp(c, 4));
+        return e;
+    }
+
+    private static <T extends EditText> T champ(LinearLayout colonne, String libelle, int type, T e) {
         Context c = colonne.getContext();
         TextView t = gras(c, libelle, 16, R.color.texte);
-        EditText e = new EditText(c);
         e.setId(View.generateViewId());
         t.setLabelFor(e.getId());
         e.setTextSize(17);
@@ -150,11 +171,49 @@ final class Ui {
 
     /** Les conditions de PrijsProfeet demandent la source, avec un lien, sur chaque écran qui montre ses données. */
     static TextView mentionSource(Activity a) {
-        TextView t = texte(a, "Promotions : PrijsProfeet. Prix à vérifier en magasin.", 14, R.color.second);
+        TextView t = texte(a, sources(a), 14, R.color.second);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(a, 48));
         t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-        t.setOnClickListener(v -> ouvrir(a, "https://www.prijsprofeet.be/"));
+        t.setOnClickListener(v -> ouvrir(a, new Depot(a).pays().contains("BE") ? "https://www.prijsprofeet.be/"
+                : "https://prices.openfoodfacts.org/"));
+        return t;
+    }
+
+    /** « 1,85 € chez Delhaize », avec la date quand le prix n'est pas du jour. */
+    static String ouNormal(Promo n, Promo promo) {
+        if (n.estMonPrix()) return euros(n.prix()) + ", votre prix";
+        List<String> r = new ArrayList<>();
+        boolean ici = promo != null && n.memeMagasin(promo);
+        r.add(euros(n.prix()) + (ici ? " dans ce magasin" : " chez " + n.enseigne()));
+        if (!ici && n.enFrance() && !n.ville().isEmpty()) r.add(n.ville());
+        if (!ici && n.enFrance()) r.add("France");
+        if (!n.debut().equals(Source.aujourdhui())) r.add("vu le " + date(n.debut()));
+        return String.join(", ", r);
+    }
+
+    /** Ce que la promo fait gagner face au prix normal le moins cher. */
+    static String ecart(Promo n, Promo promo) {
+        long centimes = Math.round((n.prix() - promo.prix()) * 100);
+        return centimes == 0 ? "La promo est au même prix."
+                : "La promo est " + euros(Math.abs(centimes) / 100.0) + (centimes > 0 ? " moins chère." : " plus chère.");
+    }
+
+    static String sources(Context c) {
+        Set<String> pays = new Depot(c).pays();
+        List<String> r = new ArrayList<>();
+        if (pays.contains("BE")) r.add("PrijsProfeet (Belgique)");
+        if (pays.contains("FR")) r.add("Open Prices (France)");
+        return "Promotions : " + String.join(", ", r);
+    }
+
+    static TextView lien(Activity a, String nom, String adresse) {
+        TextView t = texte(a, nom, 16, R.color.texte);
+        t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        t.setMinHeight(dp(a, 48));
+        t.setMinWidth(dp(a, 48));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setOnClickListener(v -> ouvrir(a, adresse));
         return t;
     }
 
@@ -183,6 +242,11 @@ final class Ui {
         a.setContentView(racine);
     }
 
+    /** Le pays est toujours écrit : la couleur seule ne suffit pas à tout le monde. */
+    static String magasin(Promo p) {
+        return p.enFrance() ? p.enseigne() + ", France" : p.enseigne();
+    }
+
     static String euros(double v) {
         return NumberFormat.getCurrencyInstance(BELGE).format(v);
     }
@@ -192,6 +256,7 @@ final class Ui {
     }
 
     static String periode(Promo p) {
+        if (p.enFrance()) return "vu le " + date(p.debut()) + (p.ville().isEmpty() ? "" : " à " + p.ville());
         List<String> r = new ArrayList<>();
         if (p.aVenir() && p.debut() != null) r.add("à partir du " + date(p.debut()));
         if (p.fin() != null) r.add("jusqu'au " + date(p.fin()));

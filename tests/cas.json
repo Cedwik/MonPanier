@@ -1,10 +1,19 @@
 {
   "comparer": [
+    {"quoi": "enseigne française dans le nom du magasin", "attente": {"produit": "riz", "enseignes": ["E.Leclerc"]}, "promo": {"nom": "Riz basmati", "pays": "FR", "enseigne": "Centre Commercial E. Leclerc", "prix": 2}, "attendu": "exact"},
+    {"quoi": "autre enseigne française", "attente": {"produit": "riz", "enseignes": ["Auchan"]}, "promo": {"nom": "Riz basmati", "pays": "FR", "enseigne": "Carrefour City", "prix": 2}, "attendu": null},
+    {"quoi": "pluriel traduit", "attente": {"produit": "Huiles d'olive", "marque": "Carapelli"}, "promo": {"nom": "Carapelli Olijfolie extra vierge", "enseigne": "Colruyt", "prix": 9}, "attendu": "exact"},
+    {"quoi": "même code-barres, noms différents", "attente": {"produit": "Pâtes du dimanche", "ean": "8001250008749"}, "promo": {"nom": "De Cecco Spaghetti", "ean": "08001250008749", "enseigne": "Spar", "prix": 1}, "attendu": "exact"},
+    {"quoi": "même nom, autre code-barres", "attente": {"produit": "Spaghetti", "marque": "De Cecco", "ean": "8001250008749"}, "promo": {"nom": "De Cecco Spaghetti", "ean": "8001250009999", "enseigne": "Spar", "prix": 1}, "attendu": "possible"},
+    {"quoi": "même code mais trop cher", "attente": {"produit": "Spaghetti", "ean": "8001250008749", "prixMax": 0.5}, "promo": {"nom": "Spaghetti", "ean": "8001250008749", "enseigne": "Spar", "prix": 1}, "attendu": null},
+    {"quoi": "nom de la fiche scannée", "attente": {"produit": "Spaghetti n12 Biologici", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti", "enseigne": "Spar", "prix": 1}, "attendu": "possible"},
     {"quoi": "nom complet avec bio", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti n.12 Biologici 500 g", "enseigne": "Delhaize", "prix": 1.5}, "attendu": "exact"},
     {"quoi": "annonce générale de la marque", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Pasta of Gnocchi di patate", "enseigne": "Intermarché", "prix": 0.97}, "attendu": "possible"},
     {"quoi": "version non bio", "attente": {"produit": "Spaghetti n° 12 bio", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Spaghetti 12", "enseigne": "Spar", "prix": 1.45}, "attendu": "possible"},
     {"quoi": "autre forme de pâtes", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Penne rigate", "enseigne": "Spar", "prix": 1.45}, "attendu": null},
     {"quoi": "autre produit de la marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "De Cecco Pesto rosso", "enseigne": "Spar", "prix": 2}, "attendu": null},
+    {"quoi": "nom long choisi dans la liste", "attente": {"produit": "Pâte à tartiner noisettes", "marque": "Nutella"}, "promo": {"nom": "Nutella hazelnootpasta", "enseigne": "Colruyt", "prix": 4}, "attendu": null},
+    {"quoi": "nom long, moitié des mots", "attente": {"produit": "Ice tea pêche sans sucre", "marque": "Lipton"}, "promo": {"nom": "Lipton Ice Tea Peach", "enseigne": "Colruyt", "prix": 2}, "attendu": "possible"},
     {"quoi": "autre marque", "attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "promo": {"nom": "Barilla Spaghetti", "enseigne": "Spar", "prix": 1}, "attendu": null},
     {"quoi": "marque dans son propre champ", "attente": {"produit": "Café moulu", "marque": "Douwe Egberts"}, "promo": {"nom": "Gemalen koffie moulu", "marque": "Douwe Egberts", "enseigne": "Colruyt", "prix": 5}, "attendu": "exact"},
     {"quoi": "café en grains", "attente": {"produit": "Café en grains"}, "promo": {"nom": "Koffie bonen Espresso", "enseigne": "Lidl", "prix": 9}, "attendu": "exact"},
@@ -21,7 +30,74 @@
     {"quoi": "clé belge de la source", "attente": {"produit": "riz", "enseignes": ["Albert Heijn"]}, "promo": {"nom": "Rijst", "enseigne": "albert_heijn_be", "prix": 2}, "attendu": "exact"},
     {"quoi": "demi-écrémé n'est pas entier", "attente": {"produit": "lait entier"}, "promo": {"nom": "Halfvolle melk", "enseigne": "Aldi", "prix": 1}, "attendu": null}
   ],
+  "catalogue": [["Lait entier", ""], ["Spaghetti", ""], ["Spaghetti n° 12", "De Cecco"], ["Sauce pour spaghetti", "Zwan"], ["Pâte à tartiner", "Nutella"], ["Crème légère", "Pur Natur"]],
+  "suggerer": [
+    {"saisie": "s", "attendu": []},
+    {"saisie": "spagh", "attendu": ["Spaghetti", "Spaghetti n° 12", "Sauce pour spaghetti"]},
+    {"saisie": "de cec", "attendu": ["Spaghetti n° 12"]},
+    {"saisie": "cecco spa", "attendu": ["Spaghetti n° 12"]},
+    {"saisie": "NUTEL", "attendu": ["Pâte à tartiner"]},
+    {"saisie": "creme", "attendu": ["Crème légère"]},
+    {"saisie": "xyz", "attendu": []}
+  ],
+  "codes": [
+    {"lu": "8001250008749", "attendu": "8001250008749"},
+    {"lu": "8001250008740", "attendu": null},
+    {"lu": "96385074", "attendu": "96385074"},
+    {"lu": "036000291452", "attendu": "036000291452"},
+    {"lu": "https://id.gs1.org/01/08001250008749/10/ABC?17=270101", "attendu": "8001250008749"},
+    {"lu": "010800125000874917270101", "attendu": "8001250008749"},
+    {"lu": "https://www.dececco.com/fr", "attendu": null},
+    {"lu": "00000000", "attendu": null},
+    {"lu": "", "attendu": null}
+  ],
+  "contenances": [
+    ["700 g", "g", 700],
+    ["0,7 kg", "g", 700],
+    ["6 x 1,5 l", "ml", 9000],
+    ["33cl", "ml", 330],
+    ["100 gram", "g", 100],
+    ["400 g e", "g", 400],
+    ["12 stuks", "piece", 12],
+    ["", "", 0],
+    ["grand format", "", 0]
+  ],
+  "moinsCher": [
+    {"quoi": "mon prix sans contenance sert à toute promo", "normaux": [{"enseigne": "", "prix": 3, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes", "cle": "moi"}], "promo": {"enseigne": "Aldi", "prix": 2, "quantite": "470 ml", "ean": "", "niveau": "possible", "nom": "Pâtes"}, "attendu": ""},
+    {"quoi": "mon prix pour une autre contenance", "normaux": [{"enseigne": "", "prix": 3, "quantite": "250 g", "ean": "", "niveau": "exact", "nom": "Pâtes", "cle": "moi"}], "promo": {"enseigne": "Aldi", "prix": 2, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": null},
+    {"quoi": "un prix lu moins cher que le mien", "normaux": [{"enseigne": "", "prix": 3, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes", "cle": "moi"}, {"enseigne": "Lidl", "prix": 2.5, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Aldi", "prix": 2, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": "Lidl"},
+    {"quoi": "sans promo : mon prix sans contenance", "normaux": [{"enseigne": "Lidl", "prix": 2.5, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "", "prix": 3, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes", "cle": "moi"}], "promo": null, "attendu": ""},
+    {"quoi": "même contenance ailleurs", "normaux": [{"enseigne": "Intermarché", "prix": 1.95, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Delhaize", "prix": 1.85, "quantite": "0,5 kg", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Colruyt", "prix": 1.2, "quantite": "250 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Intermarché", "prix": 0.97, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": "Delhaize"},
+    {"quoi": "contenance inconnue : seulement le même article", "normaux": [{"enseigne": "Carrefour", "prix": 3, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Delhaize", "prix": 1.85, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Carrefour", "prix": 2, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": "Carrefour"},
+    {"quoi": "promo à vérifier : seulement le même code", "normaux": [{"enseigne": "Delhaize", "prix": 1.85, "quantite": "500 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Lidl", "prix": 1.5, "quantite": "500 g", "ean": "222", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Colruyt", "prix": 1, "quantite": "500 g", "ean": "111", "niveau": "possible", "nom": "Pâtes"}, "attendu": "Delhaize"},
+    {"quoi": "même code mais autre contenance", "normaux": [{"enseigne": "Delhaize", "prix": 1.85, "quantite": "250 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Colruyt", "prix": 1, "quantite": "500 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}, "attendu": null},
+    {"quoi": "sans promo : au kilo", "normaux": [{"enseigne": "Lidl", "prix": 1.5, "quantite": "250 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Colruyt", "prix": 2, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": null, "attendu": "Colruyt"},
+    {"quoi": "sans promo : rien de sûr", "normaux": [{"enseigne": "Lidl", "prix": 1.5, "quantite": "250 g", "ean": "", "niveau": "possible", "nom": "Pâtes"}], "promo": null, "attendu": null}
+  ],
+  "releves": [
+    {"brut": {"product_code": "3", "location_id": 7, "price": 8.85, "price_without_discount": 12.79, "currency": "EUR", "date": "2026-12-21", "discount_type": "LOYALTY_PROGRAM", "product": {"product_name": "Huile d'olive", "brands": "Bio X", "quantity": "1 l", "labels_tags": ["en:organic"]}, "location": {"osm_brand": null, "osm_name": "Naturalia", "osm_address_city": "Lyon"}},
+     "attendu": {"cle": "fr-3-7|2027-01-04", "enseigne": "Naturalia", "ville": "Lyon", "pays": "FR", "reduction": 31, "condition": "avec la carte du magasin", "bio": true}},
+    {"brut": {"product_code": "3", "location_id": 7, "price": 515, "currency": "XPF", "date": "2026-12-22", "product": {"product_name": "A"}, "location": {"osm_name": "B"}}, "attendu": null},
+    {"brut": {"product_code": "3", "location_id": 7, "price": 5, "currency": "EUR", "date": "2026-12-22", "product": {"product_name": null}, "location": {"osm_name": "B"}}, "attendu": null},
+    {"brut": {"product_code": "3", "price": 5, "currency": "EUR", "date": "2026-12-22", "product": null, "location": null}, "attendu": null}
+  ],
+  "catalogues": [
+    {"attente": {"produit": "Huile d'olive", "marque": "Carapelli"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Carapelli"},
+    {"attente": {"produit": "Chocolat", "marque": "Côte d'Or"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20C%C3%B4te%20d'Or"},
+    {"attente": {"produit": "Pâtes", "marque": "De Cecco"}, "enseigne": "E.Leclerc", "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20E.Leclerc%20De%20Cecco"},
+    {"attente": {"produit": "Lessive liquide"}, "attendu": "https://www.google.com/search?q=site%3Abonial.fr%20promo%20Lessive%20liquide"}
+  ],
+  "fiches": [
+    {"fiche": {"product_name": "", "brands": "Carapelli", "categories_tags_fr": ["Matières grasses", "Huiles d'olive", "en:non-open-products-facts"]}, "attendu": ["Huiles d'olive", "Carapelli"]},
+    {"fiche": {"product_name": "", "brands": "Carapelli"}, "attendu": ["", "Carapelli"]},
+    {"fiche": {"product_name": "Spaghetti n12 Biologici", "brands": "De Cecco"}, "attendu": ["Spaghetti n12 Biologici", "De Cecco"]},
+    {"fiche": {"product_name": "Nutella", "product_name_fr": "Nutella", "brands": "Ferrero, Nutella"}, "attendu": ["Nutella", ""]},
+    {"fiche": {"product_name_fr": "NESTLE LION céréales 675g", "brands": "Nestlé,Lion"}, "attendu": ["NESTLE LION céréales", "Lion"]},
+    {"fiche": {"product_name_fr": "", "product_name": "EAU DE SOURCE 6 x 1,5 L", "brands": "cristaline"}, "attendu": ["Eau de source", "Cristaline"]},
+    {"fiche": {"brands": null}, "attendu": ["", ""]}
+  ],
   "requetes": [
+    {"attente": {"produit": "Spaghetti", "marque": "De Cecco", "ean": "8001250008749"}, "attendu": ["8001250008749", "de cecco"]},
     {"attente": {"produit": "Spaghetti", "marque": "De Cecco"}, "attendu": ["de cecco"]},
     {"attente": {"produit": "Lait entier bio"}, "attendu": ["lait entier", "melk volle"]},
     {"attente": {"produit": "Nutella"}, "attendu": ["nutella"]}

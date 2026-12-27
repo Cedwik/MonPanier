@@ -8,6 +8,7 @@
     <color name="rail">#3d4f48</color>
     <color name="accent">#a9dcc8</color>
     <color name="sur_accent">#0e211b</color>
+    <color name="trait_france">#8fb4f5</color>
     <color name="erreur">#ffb1a6</color>
     <color name="onde">#33a9dcc8</color>
 </resources>

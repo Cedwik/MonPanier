@@ -4,11 +4,16 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.List;
+import java.util.Set;
 import org.json.JSONException;
 
 public class ReglagesActivity extends Activity {
@@ -32,6 +37,53 @@ public class ReglagesActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.large(this, 12));
 
+        l.addView(Ui.gras(this, "Pays", 19, R.color.texte), Ui.large(this, 28));
+        LinearLayout lignePays = Ui.ligne(this);
+        TextView erreurPays = Ui.gras(this, "Gardez au moins un pays.", 15, R.color.erreur);
+        erreurPays.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        erreurPays.setVisibility(View.GONE);
+        for (String code : new String[] {"BE", "FR"}) {
+            CheckBox c = new CheckBox(this);
+            c.setText(code.equals("FR") ? "France" : "Belgique");
+            c.setTextSize(16);
+            c.setTypeface(getResources().getFont(R.font.texte));
+            c.setMinHeight(Ui.dp(this, 48));
+            c.setChecked(depot.pays().contains(code));
+            c.setOnClickListener(v -> {
+                Set<String> choisis = depot.pays();
+                if (c.isChecked()) choisis.add(code);
+                else choisis.remove(code);
+                erreurPays.setVisibility(choisis.isEmpty() ? View.VISIBLE : View.GONE);
+                if (choisis.isEmpty()) c.setChecked(true);
+                else depot.choisirPays(choisis);
+            });
+            lignePays.addView(c, Ui.place(this, 0, 1, 0));
+        }
+        l.addView(lignePays, Ui.large(this, 4));
+        l.addView(erreurPays);
+        l.addView(Ui.texte(this, "Les promos françaises sont en bleu. Elles sont relevées en rayon par des clients et restent rares : "
+                + "pour les folders, ouvrez les catalogues ci-dessous ou les liens sous chaque produit.", 16, R.color.second));
+
+        l.addView(Ui.lien(this, "Catalogues des hypers Auchan", "https://www.auchan.fr/catalogue/hypermarche"));
+        l.addView(Ui.lien(this, "Catalogues E.Leclerc à Lille (Bonial)", "https://www.bonial.fr/Lille/E-Leclerc/p-r140"));
+
+        l.addView(Ui.gras(this, "Taille des articles", 19, R.color.texte), Ui.large(this, 28));
+        RadioGroup tailles = new RadioGroup(this);
+        tailles.setOrientation(LinearLayout.HORIZONTAL);
+        for (boolean reduite : new boolean[] {false, true}) {
+            RadioButton r = new RadioButton(this);
+            r.setId(View.generateViewId());
+            r.setText(reduite ? "Réduite" : "Normale");
+            r.setTextSize(16);
+            r.setTypeface(getResources().getFont(R.font.texte));
+            r.setMinHeight(Ui.dp(this, 48));
+            tailles.addView(r, new RadioGroup.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            r.setChecked(depot.tailleReduite() == reduite);
+            r.setOnClickListener(v -> depot.choisirTaille(reduite));
+        }
+        l.addView(tailles, Ui.large(this, 4));
+        l.addView(Ui.texte(this, "En taille réduite, touchez un article pour voir ses détails.", 16, R.color.second));
+
         l.addView(Ui.gras(this, "Passer ma liste sur un autre appareil", 19, R.color.texte), Ui.large(this, 28));
         l.addView(Ui.texte(this, "Votre liste reste sur ce téléphone. Envoyez ce code vers l'autre appareil, puis collez-le dans les Réglages du site ou de l'application.",
                 16, R.color.second), Ui.large(this, 4));
@@ -50,6 +102,12 @@ public class ReglagesActivity extends Activity {
             }
         }), Ui.large(this, 12));
         l.addView(retour, Ui.large(this, 8));
+        l.addView(Ui.gras(this, "Noms proposés pendant la saisie", 19, R.color.texte), Ui.large(this, 28));
+        TextView odbl = Ui.texte(this, "Tirés d'Open Food Facts, Open Beauty Facts et Open Products Facts, sous licence ODbL. Un code scanné y est recherché.",
+                16, R.color.second);
+        odbl.setMinHeight(Ui.dp(this, 48));
+        odbl.setOnClickListener(v -> Ui.ouvrir(this, "https://be.openfoodfacts.org/"));
+        l.addView(odbl, Ui.large(this, 4));
         l.addView(Ui.texte(this, "Version " + BuildConfig.VERSION_NAME + " du " + BuildConfig.DATE_VERSION, 15,
                 R.color.second), Ui.large(this, 28));
 

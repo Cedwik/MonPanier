@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MonPanier : les promos que vous attendez</title>
-<meta name="description" content="Notez les produits que vous attendez en promotion et voyez où ils le sont dans dix enseignes belges.">
+<meta name="description" content="Notez les produits que vous attendez en promotion et voyez où ils le sont dans des magasins belges et français.">
 <meta name="theme-color" content="#173f35">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,21 +20,42 @@
 <main>
   <form id="ajout" class="ajout" autocomplete="off" novalidate>
     <h2 id="titre-formulaire">Quel produit attendez⁠-⁠vous en promo ?</h2>
+    <button type="button" class="discret" id="scanner" hidden>Scanner un code</button>
+    <p id="etat-scan" class="etat-scan" role="status"></p>
     <div class="champ large">
       <label for="produit">Produit</label>
-      <input id="produit" name="produit" maxlength="80" aria-describedby="erreur-produit" enterkeyhint="done">
+      <div class="choix">
+        <input id="produit" name="produit" maxlength="80" aria-describedby="erreur-produit" enterkeyhint="done"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choix-produit">
+        <ul id="choix-produit" role="listbox" aria-label="Produits proposés" hidden></ul>
+      </div>
       <p class="erreur" id="erreur-produit" role="alert"></p>
     </div>
     <div class="champ large">
       <label for="marque">Marque <span>(facultatif, mais plus précis)</span></label>
-      <input id="marque" name="marque" maxlength="60" enterkeyhint="done">
+      <div class="choix">
+        <input id="marque" name="marque" maxlength="60" enterkeyhint="done"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choix-marque">
+        <ul id="choix-marque" role="listbox" aria-label="Marques proposées" hidden></ul>
+      </div>
     </div>
+    <p id="code" class="code" hidden><span></span> <button type="button" class="discret">Oublier</button></p>
     <details id="precisions">
-      <summary>Prix maximum et enseignes</summary>
+      <summary>Prix et enseignes</summary>
       <div class="champ">
         <label for="prix">Prix maximum, en euros</label>
         <input id="prix" name="prix" inputmode="decimal" aria-describedby="erreur-prix">
         <p class="erreur" id="erreur-prix" role="alert"></p>
+      </div>
+      <div class="champ">
+        <label for="prix-normal">Prix normal, en euros <span>(pour voir la différence)</span></label>
+        <input id="prix-normal" name="prix-normal" inputmode="decimal" aria-describedby="erreur-prix-normal">
+        <p class="erreur" id="erreur-prix-normal" role="alert"></p>
+      </div>
+      <div class="champ">
+        <label for="contenance">Pour quelle contenance ? <span>(ex. 500 g)</span></label>
+        <input id="contenance" name="contenance" maxlength="20" aria-describedby="erreur-contenance">
+        <p class="erreur" id="erreur-contenance" role="alert"></p>
       </div>
       <fieldset>
         <legend>Enseignes <span>(aucune cochée : toutes)</span></legend>
@@ -59,11 +80,41 @@
 </main>
 
 <footer>
-  <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a>. Prix indicatifs, à vérifier en magasin.</p>
+  <p>Promotions : <a href="https://www.prijsprofeet.be/">PrijsProfeet</a> en Belgique, <a href="https://prices.openfoodfacts.org/">Open Prices</a> en France. Prix indicatifs, à vérifier en magasin.</p>
 </footer>
+
+<dialog id="viseur" aria-labelledby="titre-viseur">
+  <h2 id="titre-viseur">Visez le code</h2>
+  <p>Code-barres ou QR code de l'emballage, bien éclairé et à plat.</p>
+  <video id="image" muted playsinline></video>
+  <button type="button" class="discret" id="fermer-viseur">Fermer</button>
+</dialog>
+
+<dialog id="confirmation" aria-labelledby="question">
+  <h2 id="question"></h2>
+  <form method="dialog" class="actions">
+    <button value="non" class="discret">Annuler</button>
+    <button value="oui" class="principal">Retirer</button>
+  </form>
+</dialog>
 
 <dialog id="reglages" aria-labelledby="titre-reglages">
   <h2 id="titre-reglages">Réglages</h2>
+  <fieldset>
+    <legend>Pays</legend>
+    <div id="choix-pays" class="enseignes"></div>
+    <p class="erreur" id="erreur-pays" role="alert"></p>
+    <p>Les promos françaises sont en bleu. Elles sont relevées en rayon par des clients et restent rares : pour les folders, ouvrez les catalogues ci-dessous ou les liens sous chaque produit.</p>
+    <p class="catalogues"><a href="https://www.auchan.fr/catalogue/hypermarche" target="_blank" rel="noopener">Catalogues des hypers Auchan</a> <a href="https://www.bonial.fr/Lille/E-Leclerc/p-r140" target="_blank" rel="noopener">Catalogues E.Leclerc à Lille (Bonial)</a></p>
+  </fieldset>
+  <fieldset id="tailles">
+    <legend>Taille des articles</legend>
+    <div class="enseignes">
+      <label><input type="radio" name="taille" value="normale">Normale</label>
+      <label><input type="radio" name="taille" value="reduite">Réduite</label>
+    </div>
+    <p>En taille réduite, touchez un article pour voir ses détails.</p>
+  </fieldset>
   <h3>Passer ma liste sur un autre appareil</h3>
   <p>Votre liste reste dans ce navigateur. Copiez ce lien, puis collez-le dans l'application ou ouvrez-le ailleurs.</p>
   <button type="button" class="principal" id="copier">Copier le lien</button>
@@ -75,6 +126,8 @@
   <p id="retour-import" role="status"></p>
   <h3>Être averti</h3>
   <p>Ce site montre les promos quand vous l'ouvrez. L'application Android, elle, vérifie chaque jour et vous envoie une notification.</p>
+  <h3>Noms proposés pendant la saisie</h3>
+  <p>Tirés d'<a href="https://be.openfoodfacts.org/">Open Food Facts</a>, Open Beauty Facts et Open Products Facts, sous <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>. Un code scanné y est recherché.</p>
   <p class="version" id="version"></p>
   <button type="button" class="discret" id="fermer">Fermer</button>
 </dialog>

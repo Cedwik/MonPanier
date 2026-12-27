@@ -6,12 +6,12 @@
   color-scheme: light dark;
   --fond: #e9eeec; --surface: #fbfdfc; --surface-paire: #f1f6f3; --texte: #14251f; --second: #4a5f57;
   --filet: #6d8178; --rail: #b4c2bc; --accent: #173f35; --sur-accent: #ffffff;
-  --promo: #ffd21f; --sur-promo: #1b1a10; --erreur: #a3261b;
+  --promo: #ffd21f; --sur-promo: #1b1a10; --france: #1f4b99; --sur-france: #ffffff; --trait-france: #1f4b99; --erreur: #a3261b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --fond: #101a17; --surface: #1b2824; --surface-paire: #21302b; --texte: #e8f0ec; --second: #a9bbb4;
-    --filet: #789088; --rail: #3d4f48; --accent: #a9dcc8; --sur-accent: #0e211b; --erreur: #ffb1a6;
+    --filet: #789088; --rail: #3d4f48; --accent: #a9dcc8; --sur-accent: #0e211b; --trait-france: #8fb4f5; --erreur: #ffb1a6;
   }
 }
 * { box-sizing: border-box; }
@@ -39,6 +39,18 @@ label, legend, summary { font-weight: 700; }
 label span, legend span { font-weight: 400; color: var(--second); }
 .champ input { display: block; width: 100%; min-height: 48px; margin-top: .3rem; padding: 0 .8rem; font: inherit;
   color: var(--texte); background: var(--surface); border: 1px solid var(--filet); border-radius: 6px; }
+.choix { position: relative; }
+.choix ul { position: absolute; z-index: 2; inset: calc(100% + 4px) 0 auto; margin: 0; padding: 0; list-style: none; max-height: 20rem;
+  overflow-y: auto; background: var(--surface); border: 1px solid var(--filet); border-radius: 6px; box-shadow: 0 8px 20px rgb(8 18 14 / .22); }
+.choix li { min-height: 48px; padding: .4rem .8rem; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; cursor: pointer; }
+.choix li:nth-child(even) { background: var(--surface-paire); }
+.choix li span { color: var(--second); font-size: .95rem; }
+.choix li[aria-selected="true"], .choix li:hover { background: var(--accent); color: var(--sur-accent); }
+.choix li[aria-selected="true"] span, .choix li:hover span { color: inherit; }
+.ajout > .discret { width: 100%; margin-bottom: 1rem; }
+.etat-scan:not(:empty) { margin-bottom: 1rem; font-weight: 700; }
+.code { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; color: var(--second); }
+#viseur video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border-radius: 6px; margin-block: 1rem; }
 .erreur { color: var(--erreur); font-weight: 700; }
 .erreur:empty { display: none; }
 summary { min-height: 48px; display: list-item; align-content: center; cursor: pointer; }
@@ -73,14 +85,32 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .promo.possible { background: none; color: var(--texte); border: 2px dashed var(--filet); }
 .promo.possible .prix { font-size: 2.3rem; }
 .promo .doute { font-weight: 700; }
+.normal { margin-block: .35rem; }
+.normal strong { display: block; }
+/* France : bleu, et toujours le mot « France » dans l'étiquette. */
+.promo.FR, .resume .prix-court.FR { background: var(--france); color: var(--sur-france); }
+.promo.FR.possible, .resume .prix-court.FR.possible { background: none; color: var(--texte); border-color: var(--trait-france); }
+.catalogues { margin: 0 1rem .6rem; }
+.catalogues span { display: block; }
+dialog .catalogues { margin: 0; }
+.catalogues a { display: inline-grid; place-items: center start; min-width: 48px; min-height: 48px; margin-inline-end: .9rem; }
 .probleme { padding: 0 1rem 1rem; color: var(--erreur); }
+/* Taille réduite : une ligne par article, le détail s'ouvre au toucher. */
+.resume { width: 100%; min-height: 56px; padding: .4rem 1rem; border: 0; border-radius: 0; background: none; color: inherit;
+  justify-content: space-between; gap: 1rem; text-align: left; font-weight: 400; }
+.resume strong { display: block; overflow-wrap: anywhere; }
+.resume .second { color: var(--second); font-size: .95rem; }
+.resume .prix-court { flex: none; padding: .35rem .6rem; background: var(--promo); color: var(--sur-promo); border-radius: 0 0 8px 0;
+  font: 800 1.6rem/1 Titres, sans-serif; }
+.resume .prix-court.possible { background: none; color: inherit; border: 2px dashed var(--filet); }
+.reduite > li { border-bottom-width: 4px; margin-bottom: .4rem; }
 .reste { margin: 0 1rem 1rem; }
 .vide { padding: 1.5rem 1rem; border-bottom: 7px solid var(--rail); }
 
 footer { padding-block: 1.25rem 6rem; color: var(--second); }
 dialog { width: min(32rem, calc(100% - 2rem)); border: 0; border-radius: 6px; padding: 1.5rem; background: var(--surface); color: var(--texte); }
 dialog::backdrop { background: rgb(8 18 14 / .6); }
-dialog h2 { font-size: 2rem; } dialog h3 { margin: 1.4rem 0 .3rem; } dialog .principal { margin: .8rem 0 1rem; }
+dialog h2 { font-size: 2rem; overflow-wrap: anywhere; } dialog .actions { margin-top: 1.4rem; } dialog .actions .principal { margin: 0; } dialog h3 { margin: 1.4rem 0 .3rem; } dialog .principal { margin: .8rem 0 1rem; }
 .version { color: var(--second); margin: 1.4rem 0 1rem; }
 .annonce { position: fixed; inset: auto 1rem 1rem; max-width: 34rem; margin: auto; display: flex; justify-content: space-between;
   align-items: center; gap: 1rem; background: var(--texte); color: var(--fond); padding: .4rem .5rem .4rem 1rem; border-radius: 6px; }

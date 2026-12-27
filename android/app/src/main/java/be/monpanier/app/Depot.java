@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -22,6 +23,26 @@ final class Depot {
 
     Depot(Context c) {
         prefs = c.getApplicationContext().getSharedPreferences("monpanier", Context.MODE_PRIVATE);
+    }
+
+    /** Pays où chercher : « BE », « FR » ou les deux. */
+    Set<String> pays() {
+        return new TreeSet<>(prefs.getStringSet("pays", Set.of("BE", "FR")));
+    }
+
+    /** Les résultats notés pour l'ancien choix sont oubliés : tout sera vérifié à nouveau. */
+    void choisirPays(Set<String> pays) {
+        SharedPreferences.Editor e = prefs.edit().putStringSet("pays", pays);
+        for (String cle : prefs.getAll().keySet()) if (cle.startsWith("resultat.")) e.remove(cle);
+        e.apply();
+    }
+
+    boolean tailleReduite() {
+        return prefs.getBoolean("taille_reduite", false);
+    }
+
+    void choisirTaille(boolean reduite) {
+        prefs.edit().putBoolean("taille_reduite", reduite).apply();
     }
 
     List<Attente> attentes() {
@@ -91,13 +112,35 @@ final class Depot {
         }
     }
 
+    /** Prix hors promo déjà vus pour ce produit, dans tous les pays. */
+    List<Promo> normaux(String id) {
+        List<Promo> r = new ArrayList<>();
+        try {
+            JSONArray t = new JSONArray(prefs.getString("normaux." + id, "[]"));
+            for (int i = 0; i < t.length(); i++) r.add(lire(t.getJSONObject(i)));
+        } catch (JSONException e) {
+            return List.of();
+        }
+        return r;
+    }
+
+    void noterNormaux(String id, List<Promo> normaux) {
+        try {
+            JSONArray t = new JSONArray();
+            for (Promo p : normaux) t.put(ecrire(p));
+            prefs.edit().putString("normaux." + id, t.toString()).apply();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Oublie les résultats des produits retirés de la liste. */
     void nettoyer() {
         Set<String> gardes = new HashSet<>();
-        for (Attente a : attentes()) gardes.add("resultat." + a.id());
+        for (Attente a : attentes()) gardes.addAll(List.of("resultat." + a.id(), "normaux." + a.id()));
         SharedPreferences.Editor e = prefs.edit();
         for (String cle : prefs.getAll().keySet()) {
-            if (cle.startsWith("resultat.") && !gardes.contains(cle)) e.remove(cle);
+            if ((cle.startsWith("resultat.") || cle.startsWith("normaux.")) && !gardes.contains(cle)) e.remove(cle);
         }
         e.apply();
     }
@@ -119,15 +162,16 @@ final class Depot {
     }
 
     private static JSONObject ecrire(Promo p) throws JSONException {
-        return new JSONObject().put("cle", p.cle()).put("nom", p.nom()).put("marque", p.marque())
-                .put("enseigne", p.enseigne()).put("prix", p.prix()).put("prixAvant", p.prixAvant())
+        return new JSONObject().put("cle", p.cle()).put("nom", p.nom()).put("marque", p.marque()).put("ean", p.ean())
+                .put("enseigne", p.enseigne()).put("pays", p.pays()).put("ville", p.ville()).put("prix", p.prix()).put("prixAvant", p.prixAvant())
                 .put("reduction", p.reduction()).put("debut", p.debut()).put("fin", p.fin())
                 .put("aVenir", p.aVenir()).put("bio", p.bio()).put("quantite", p.quantite())
                 .put("condition", p.condition()).put("lien", p.lien()).put("niveau", p.niveau().name());
     }
 
     private static Promo lire(JSONObject o) throws JSONException {
-        return new Promo(o.getString("cle"), o.getString("nom"), o.getString("marque"), o.getString("enseigne"),
+        return new Promo(o.getString("cle"), o.getString("nom"), o.getString("marque"), o.optString("ean"),
+                o.getString("enseigne"), o.optString("pays", "BE"), o.optString("ville"),
                 o.has("prix") ? o.getDouble("prix") : null, o.has("prixAvant") ? o.getDouble("prixAvant") : null,
                 o.has("reduction") ? o.getInt("reduction") : null, o.optString("debut", null),
                 o.optString("fin", null), o.getBoolean("aVenir"), o.getBoolean("bio"), o.getString("quantite"),

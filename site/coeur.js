@@ -8,7 +8,7 @@ const MOTS_VIDES = new Set(
 // Les folders belges sont surtout en néerlandais : chaque ligne réunit des mots équivalents.
 const EQUIVALENTS = [
   "bio biologique biologisch biologische biologici biologico organic",
-  "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
+  "pate pates pasta", "lait melk", "beurre boter", "fromage kaas", "cafe koffie", "peche peches perzik perziken peach", "citron citroen lemon", "grain grains bonen koffiebonen", "moulu moulue gemalen", "the thee",
   "huile olie", "olive olives olijf olijven olijfolie", "riz rijst", "pain brood",
   "oeuf oeufs ei eieren", "poulet kip kipfilet", "jambon ham", "saumon zalm", "thon tonijn",
   "biere bier", "vin wijn", "eau water", "sucre suiker", "farine bloem", "chocolat chocolade",
@@ -34,11 +34,17 @@ export const ENSEIGNES = [
   "Delhaize", "Intermarché", "Jumbo", "Lidl", "Spar",
 ];
 
+export const ENSEIGNES_FRANCE = ["Auchan", "Casino", "E.Leclerc", "Franprix", "Monoprix", "Super U"];
+
+export const PAYS = { BE: "Belgique", FR: "France" };
+
 export function normaliser(texte) {
   return String(texte ?? "")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/œ/gi, "oe").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim();
+    .replace(/[^a-z0-9]+/g, " ")
+    // « n12 » s'écrit aussi « n° 12 ».
+    .replace(/\bn(?=\d)/g, "n ").trim();
 }
 
 // La source écrit « albert_heijn_be » pour la Belgique.
@@ -51,7 +57,7 @@ export function mots(texte) {
 const singulier = (m) => (m.length > 3 && m.endsWith("s") ? m.slice(0, -1) : m);
 
 function variantes(mot) {
-  return EQUIVALENTS.find((groupe) => groupe.includes(mot)) ?? [mot];
+  return EQUIVALENTS.find((groupe) => groupe.includes(mot) || groupe.includes(singulier(mot))) ?? [mot];
 }
 
 function present(mot, motsDuNom) {
@@ -64,12 +70,26 @@ function present(mot, motsDuNom) {
 
 const estNuance = (mot) => /^\d/.test(mot) || variantes(mot)[0] === "bio";
 
+// En France, le relevé porte le nom du magasin : « Carrefour City », « Centre Commercial E.Leclerc ».
+const memeEnseigne = (nom, promo) => (promo.pays === "FR"
+  ? cleEnseigne(promo.enseigne).includes(cleEnseigne(nom))
+  : cleEnseigne(promo.enseigne) === cleEnseigne(nom));
+
 /** Renvoie "exact", "possible" (à vérifier en magasin) ou null. */
 export function comparer(attente, promo) {
-  if (attente.enseignes?.length &&
-      !attente.enseignes.some((e) => cleEnseigne(e) === cleEnseigne(promo.enseigne))) return null;
+  if (attente.enseignes?.length && !attente.enseignes.some((e) => memeEnseigne(e, promo))) return null;
   if (attente.prixMax != null && promo.prix != null && promo.prix > attente.prixMax) return null;
 
+  const codes = [sansZeros(attente.ean), sansZeros(promo.ean)];
+  if (codes[0] && codes[0] === codes[1]) return "exact";
+  const niveau = comparerNoms(attente, promo);
+  // Même nom mais autre code : souvent un autre format, à vérifier.
+  return niveau && codes[0] && codes[1] ? "possible" : niveau;
+}
+
+const sansZeros = (code) => String(code ?? "").replace(/^0+/, "");
+
+function comparerNoms(attente, promo) {
   const nom = mots(`${promo.marque ?? ""} ${promo.nom}`);
   if (promo.bio) nom.push("bio");
   const marque = mots(attente.marque);
@@ -85,11 +105,18 @@ export function comparer(attente, promo) {
   const annonceGenerale = nom.some((n) => MOTS_DE_GAMME.has(n));
   const memeFamille = importants.every((m) =>
     FAMILLES.some(([famille, membres]) => membres.has(m) && present(famille, nom)));
-  return annonceGenerale || memeFamille ? "possible" : null;
+  // Un nom choisi dans la liste est plus long que celui d'un folder : la moitié des mots suffit pour signaler.
+  const total = demandes.filter((m) => !estNuance(m)).length;
+  const moitie = importants.length * 2 <= total;
+  return annonceGenerale || memeFamille || moitie ? "possible" : null;
 }
 
 /** Textes à envoyer à la recherche : la marque si elle est connue, sinon le produit (français puis néerlandais). */
 export function requetes(attente) {
+  return [attente.ean, ...requetesParNom(attente)].filter(Boolean);
+}
+
+function requetesParNom(attente) {
   if (mots(attente.marque).length) return [normaliser(attente.marque)];
   const utiles = mots(attente.produit).filter((m) => !estNuance(m));
   const base = utiles.length ? utiles : mots(attente.produit);
@@ -104,7 +131,7 @@ const PREMIER_MOT_NL = new Set((
   "biologisch pasta melk boter kaas koffie thee olie olijf rijst brood eieren kip ham zalm tonijn bier wijn " +
   "water suiker bloem chocolade yoghurt room appel banaan tomaat aardappel frieten luiers wasmiddel " +
   "afwasmiddel shampoo tandpasta toiletpapier ijs koekjes sap confituur honing vlees gehakt garnalen " +
-  "groenten aardbeien volkoren volle bonen gemalen").split(" "));
+  "groenten aardbeien volkoren volle bonen gemalen perzik citroen").split(" "));
 const NEERLANDAIS = new Map(EQUIVALENTS.map((g) => [g, g.find((m) => PREMIER_MOT_NL.has(m)) ?? g[0]]));
 
 const nombre = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -135,7 +162,10 @@ export function lirePromo(brut, aujourdhui) {
     cle: `${id}|${fin ?? ""}`,
     nom: String(brut.name ?? ""),
     marque: brut.brand ?? "",
+    ean: String(brut.ean ?? ""),
     enseigne: nomEnseigne(brut.retailer),
+    pays: "BE",
+    ville: "",
     prix,
     prixAvant: baisse ? prixAvant : null,
     reduction: reduction ? Math.round(reduction) : null,
@@ -147,6 +177,51 @@ export function lirePromo(brut, aujourdhui) {
     quantite: brut.quantity ? String(brut.quantity) : "",
     lien: /^https:\/\//.test(brut.product_url ?? "") ? brut.product_url : null,
   };
+}
+
+export const JOURS_RELEVES = 14;
+
+/** Date au format AAAA-MM-JJ, décalée de quelques jours. */
+export function decaler(jour, jours) {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + jours);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Convertit un relevé Open Prices : un prix vu en rayon par un client, sans date de fin connue. */
+export function lireReleve(brut) {
+  const nom = brut.product?.product_name;
+  const lieu = brut.location;
+  const prix = nombre(brut.price);
+  if (!nom || !lieu || prix == null || !brut.date || brut.currency !== "EUR") return null;
+  const prixAvant = nombre(brut.price_without_discount);
+  const baisse = prixAvant != null && prixAvant > prix;
+  const jourVu = jour(brut.date);
+  return {
+    cle: `fr-${brut.product_code}-${brut.location_id}|${decaler(jourVu, JOURS_RELEVES)}`,
+    nom,
+    marque: brut.product.brands ?? "",
+    ean: String(brut.product_code ?? ""),
+    enseigne: String(lieu.osm_brand || lieu.osm_name || "Magasin"),
+    pays: lieu.osm_address_country_code === "BE" ? "BE" : "FR",
+    ville: String(lieu.osm_address_city ?? ""),
+    prix,
+    prixAvant: baisse ? prixAvant : null,
+    reduction: baisse ? Math.round((1 - prix / prixAvant) * 100) : null,
+    debut: jourVu,
+    fin: null,
+    aVenir: false,
+    condition: { QUANTITY: "pour plusieurs achetés", LOYALTY_PROGRAM: "avec la carte du magasin" }[brut.discount_type] ?? "",
+    bio: (brut.product.labels_tags ?? []).includes("en:organic"),
+    quantite: String(brut.product.quantity ?? ""),
+    lien: null,
+  };
+}
+
+/** Recherche dans les catalogues français de Bonial : leurs adresses par marque ne se devinent pas à coup sûr. */
+export function lienCatalogues(attente, enseigne = "") {
+  const quoi = ["site:bonial.fr promo", enseigne, attente.marque || attente.produit].filter(Boolean).join(" ");
+  return `https://www.google.com/search?q=${encodeURIComponent(quoi)}`;
 }
 
 export function nomEnseigne(cle) {
@@ -165,9 +240,145 @@ export function trouver(attente, promos) {
       (b.reduction ?? 0) - (a.reduction ?? 0));
 }
 
+const JOURS_NORMAUX = 180;
+
+/** Contenance en grammes, millilitres ou pièces : « 6 x 1,5 l » vaut 9000 ml. null si elle ne se lit pas. */
+export function contenance(quantite) {
+  const m = /(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|ml|cl|dl|liter|litres?|l|stuks?|st|pi[eè]ces?|pcs)(?![a-z])/i.exec(quantite ?? "");
+  if (!m) return null;
+  const unite = m[3].toLowerCase();
+  const [base, facteur] = unite === "kg" ? ["g", 1000] : unite.startsWith("g") ? ["g", 1]
+    : unite === "ml" ? ["ml", 1] : unite === "cl" ? ["ml", 10] : unite === "dl" ? ["ml", 100]
+      : unite.startsWith("l") ? ["ml", 1000] : ["piece", 1];
+  return { base, valeur: (Number(m[1]) || 1) * Number(m[2].replace(",", ".")) * facteur };
+}
+
+/**
+ * Prix hors promo connus pour ce produit, au même format que les promos (« debut » est le jour où le prix a été vu) :
+ * le prix d'avant de chaque promo, les relevés en rayon, et ceux déjà notés depuis six mois.
+ */
+export function prixNormaux(attente, promos, releves, anciens, aujourdhui) {
+  const voulu = { ...attente, prixMax: null };
+  const avantPromo = trouver(voulu, promos).filter((p) => p.prixAvant != null)
+    .map((p) => ({ ...p, prix: p.prixAvant, debut: p.pays === "FR" ? p.debut : aujourdhui }));
+  const enRayon = releves.filter((p) => !attente.enseignes?.length || attente.enseignes.some((e) => memeEnseigne(e, p)))
+    .map((p) => ({ ...p, niveau: "exact" }));
+  const parMagasin = new Map();
+  const limite = decaler(aujourdhui, -JOURS_NORMAUX);
+  for (const p of [...anciens, ...avantPromo, ...enRayon]) {
+    const cle = [p.pays, p.enseigne, p.ville, p.ean || p.nom].join("|");
+    const connu = parMagasin.get(cle);
+    if (p.debut >= limite && (!connu || p.debut >= connu.debut)) {
+      parMagasin.set(cle, { ...p, prixAvant: null, reduction: null, fin: null, aVenir: false, condition: "", lien: null });
+    }
+  }
+  return [...parMagasin.values()];
+}
+
+const MOI = "moi";
+
+/** Le prix normal écrit à la main par l'utilisateur, au format des autres prix normaux. */
+export const monPrix = (attente) => (attente.prixNormal == null ? null : {
+  cle: MOI, nom: attente.produit, ean: "", enseigne: "", pays: "", ville: "",
+  prix: attente.prixNormal, quantite: attente.contenance ?? "", niveau: "exact",
+});
+export const estMonPrix = (n) => n.cle === MOI;
+
+/** Rien n'a changé dans ce qu'on cherche : les promos et les prix déjà lus restent valables. */
+export const memeRecherche = (a, b) => ["produit", "marque", "ean", "prixMax"].every((c) => a[c] === b[c])
+  && a.enseignes.join() === b.enseignes.join();
+
+/** Le prix normal le moins cher : pour la même contenance que cette promo, ou au kilo ou au litre sans promo. */
+export function moinsCher(normaux, promo = null) {
+  if (promo) {
+    const voulue = contenance(promo.quantite);
+    return normaux.filter((n) => {
+      if (memeMagasin(n, promo) && n.ean === promo.ean && n.nom === promo.nom) return true;
+      const lue = contenance(n.quantite);
+      const egales = voulue && lue && voulue.base === lue.base && Math.abs(voulue.valeur - lue.valeur) < 0.01 * lue.valeur;
+      if (estMonPrix(n)) return egales || !voulue || !lue;
+      if (promo.ean && n.ean === promo.ean) return egales || !voulue || !lue;
+      return egales && n.niveau === "exact" && promo.niveau === "exact";
+    }).sort((a, b) => a.prix - b.prix)[0] ?? null;
+  }
+  const surs = normaux.filter((n) => n.niveau === "exact");
+  const moi = surs.find(estMonPrix);
+  if (moi && !contenance(moi.quantite)) return moi; // sans contenance, rien à comparer au kilo
+  const mesures = surs.filter((n) => contenance(n.quantite));
+  const valeur = (n) => (mesures.length ? n.prix / contenance(n.quantite).valeur : n.prix);
+  return (mesures.length ? mesures : surs).sort((a, b) => valeur(a) - valeur(b))[0] ?? null;
+}
+
+export const memeMagasin = (a, b) => a.pays === b.pays && a.enseigne === b.enseigne && a.ville === b.ville;
+
+/** Prépare le catalogue ([produit, marque] du plus courant au plus rare) pour une recherche à chaque lettre. */
+export function indexer(catalogue) {
+  return catalogue.map(([produit, marque]) => {
+    const nom = normaliser(produit);
+    return { produit, marque, nom, mots: `${nom} ${normaliser(marque)}`.trim().split(" ") };
+  });
+}
+
+/** Entrées dont un mot commence par chacun des mots tapés, dans n'importe quel ordre. */
+export function suggerer(index, saisie, limite = 8) {
+  const cherche = normaliser(saisie);
+  if (cherche.length < 2) return [];
+  const debuts = cherche.split(" ");
+  const trouves = index.filter((l) => debuts.every((d) => l.mots.some((m) => m.startsWith(d))));
+  const enTete = trouves.filter((l) => l.nom.startsWith(cherche));
+  return [...new Set([...enTete, ...trouves])].slice(0, limite);
+}
+
+/** Les marques du catalogue, sous la même forme, pour le champ Marque. */
+export function marquesDe(catalogue) {
+  return indexer([...new Set(catalogue.map(([, marque]) => marque))].filter(Boolean).map((m) => [m, ""]));
+}
+
+/** Code produit contenu dans un code-barres ou un QR code, ou null. */
+export function lireCode(texte) {
+  const t = String(texte ?? "").trim();
+  // QR code « GS1 Digital Link » (https://…/01/05412345678908) ou Data Matrix (01 suivi de 14 chiffres).
+  const code = /^\d{8}$|^\d{12,14}$/.test(t) ? t
+    : /\/01\/(\d{8,14})(?!\d)/.exec(t)?.[1] ?? /^(?:\]\w\d)?\(?01\)?(\d{14})/.exec(t)?.[1];
+  if (!code) return null;
+  const somme = [...code].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+  if (somme % 10 || !Number(code)) return null;
+  return code.length === 14 && code.startsWith("0") ? code.slice(1) : code;
+}
+
+const FORMATS = /\(.*?\)|[®™©]|(\d+\s*x\s*)?\d+([.,]\d+)?\s*(kg|g|gr|mg|ml|cl|dl|l|litres?|pi[eè]ces?|portions?|st)(?![\p{L}\d])/giu;
+
+// Les folders annoncent « Nutella », pas « Ferrero » : le nom du groupe ferait rater la promotion.
+const GROUPES = /^(ferrero|nestle|unilever|henkel|procter|mondelez|l ?oreal|mars|danone|kraft|pepsico|ab inbev|maroc|coke zero|coca cola (services|company))( |$)/;
+
+const propre = (s) => String(s ?? "").replace(/&quot;|["“”]/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const majuscule = (s) => s.charAt(0).toLocaleUpperCase("fr") + s.slice(1);
+const criard = (s) => s.length > 4 && s === s.toLocaleUpperCase("fr");
+
+/** Nom et marque utilisables, tirés d'une fiche Open Food Facts. */
+export function lireFiche(fiche) {
+  let produit = propre(propre(fiche.product_name_fr || fiche.product_name).replace(FORMATS, " ")).replace(/[\s,;:/-]+$/, "");
+  // Fiche sans nom : la catégorie la plus précise (« Huiles d'olive ») dit déjà ce que c'est.
+  if (!produit) {
+    produit = propre((fiche.categories_tags_fr ?? []).filter((c) => !/^\w\w:/.test(c)).at(-1)?.replace(FORMATS, " "));
+  }
+  if (criard(produit)) produit = produit.toLocaleLowerCase("fr");
+  produit = majuscule(produit);
+  const marques = propre(fiche.brands).split(",").map((m) => m.trim()).filter((m) => m && !GROUPES.test(normaliser(m)));
+  const nom = ` ${normaliser(produit)} `;
+  // La marque écrite dans le nom d'abord, puis la première.
+  let marque = marques.find((m) => nom.includes(` ${normaliser(m)} `)) ?? marques[0] ?? "";
+  if (nom.trim() === normaliser(marque)) marque = "";
+  if (criard(marque) || marque === marque.toLocaleLowerCase("fr")) {
+    marque = marque.toLocaleLowerCase("fr").replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase("fr"));
+  }
+  return { produit, marque };
+}
+
 /** Liste transportable d'un appareil à l'autre, sans compte ni serveur. */
 export function exporter(attentes) {
-  const utile = attentes.map(({ produit, marque, prixMax, enseignes }) => ({ produit, marque, prixMax, enseignes }));
+  const utile = attentes.map(({ produit, marque, ean, prixMax, prixNormal, contenance: taille, enseignes }) =>
+    ({ produit, marque, ean, prixMax, prixNormal, contenance: taille, enseignes }));
   const octets = new TextEncoder().encode(JSON.stringify(utile));
   return btoa(String.fromCharCode(...octets)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -180,8 +391,11 @@ export function importer(texte) {
   return lignes.filter((l) => mots(l?.produit).length).map((l) => ({
     produit: String(l.produit).slice(0, 80),
     marque: String(l.marque ?? "").slice(0, 60),
+    ean: lireCode(l.ean) ?? "",
     prixMax: nombre(l.prixMax),
-    enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => ENSEIGNES.includes(e)) : [],
+    prixNormal: nombre(l.prixNormal),
+    contenance: String(l.contenance ?? "").slice(0, 20),
+    enseignes: Array.isArray(l.enseignes) ? l.enseignes.filter((e) => [...ENSEIGNES, ...ENSEIGNES_FRANCE].includes(e)) : [],
   }));
 }
 
