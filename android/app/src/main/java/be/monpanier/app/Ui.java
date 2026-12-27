@@ -180,6 +180,24 @@ final class Ui {
         return t;
     }
 
+    /** « 1,85 € chez Delhaize », avec la date quand le prix n'est pas du jour. */
+    static String ouNormal(Promo n, Promo promo) {
+        List<String> r = new ArrayList<>();
+        boolean ici = promo != null && n.memeMagasin(promo);
+        r.add(euros(n.prix()) + (ici ? " dans ce magasin" : " chez " + n.enseigne()));
+        if (!ici && n.enFrance() && !n.ville().isEmpty()) r.add(n.ville());
+        if (!ici && n.enFrance()) r.add("France");
+        if (!n.debut().equals(Source.aujourdhui())) r.add("vu le " + date(n.debut()));
+        return String.join(", ", r);
+    }
+
+    /** Ce que la promo fait gagner face au prix normal le moins cher. */
+    static String ecart(Promo n, Promo promo) {
+        long centimes = Math.round((n.prix() - promo.prix()) * 100);
+        return centimes == 0 ? "La promo est au même prix."
+                : "La promo est " + euros(Math.abs(centimes) / 100.0) + (centimes > 0 ? " moins chère." : " plus chère.");
+    }
+
     static String sources(Context c) {
         Set<String> pays = new Depot(c).pays();
         List<String> r = new ArrayList<>();

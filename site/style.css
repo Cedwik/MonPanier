@@ -85,6 +85,8 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
 .promo.possible { background: none; color: var(--texte); border: 2px dashed var(--filet); }
 .promo.possible .prix { font-size: 2.3rem; }
 .promo .doute { font-weight: 700; }
+.normal { margin-block: .35rem; }
+.normal strong { display: block; }
 /* France : bleu, et toujours le mot « France » dans l'étiquette. */
 .promo.FR, .resume .prix-court.FR { background: var(--france); color: var(--sur-france); }
 .promo.FR.possible, .resume .prix-court.FR.possible { background: none; color: var(--texte); border-color: var(--trait-france); }

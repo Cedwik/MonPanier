@@ -51,6 +51,25 @@
     {"lu": "00000000", "attendu": null},
     {"lu": "", "attendu": null}
   ],
+  "contenances": [
+    ["700 g", "g", 700],
+    ["0,7 kg", "g", 700],
+    ["6 x 1,5 l", "ml", 9000],
+    ["33cl", "ml", 330],
+    ["100 gram", "g", 100],
+    ["400 g e", "g", 400],
+    ["12 stuks", "piece", 12],
+    ["", "", 0],
+    ["grand format", "", 0]
+  ],
+  "moinsCher": [
+    {"quoi": "même contenance ailleurs", "normaux": [{"enseigne": "Intermarché", "prix": 1.95, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Delhaize", "prix": 1.85, "quantite": "0,5 kg", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Colruyt", "prix": 1.2, "quantite": "250 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Intermarché", "prix": 0.97, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": "Delhaize"},
+    {"quoi": "contenance inconnue : seulement le même article", "normaux": [{"enseigne": "Carrefour", "prix": 3, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Delhaize", "prix": 1.85, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Carrefour", "prix": 2, "quantite": "", "ean": "", "niveau": "exact", "nom": "Pâtes"}, "attendu": "Carrefour"},
+    {"quoi": "promo à vérifier : seulement le même code", "normaux": [{"enseigne": "Delhaize", "prix": 1.85, "quantite": "500 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Lidl", "prix": 1.5, "quantite": "500 g", "ean": "222", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Colruyt", "prix": 1, "quantite": "500 g", "ean": "111", "niveau": "possible", "nom": "Pâtes"}, "attendu": "Delhaize"},
+    {"quoi": "même code mais autre contenance", "normaux": [{"enseigne": "Delhaize", "prix": 1.85, "quantite": "250 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}], "promo": {"enseigne": "Colruyt", "prix": 1, "quantite": "500 g", "ean": "111", "niveau": "exact", "nom": "Pâtes"}, "attendu": null},
+    {"quoi": "sans promo : au kilo", "normaux": [{"enseigne": "Lidl", "prix": 1.5, "quantite": "250 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}, {"enseigne": "Colruyt", "prix": 2, "quantite": "500 g", "ean": "", "niveau": "exact", "nom": "Pâtes"}], "promo": null, "attendu": "Colruyt"},
+    {"quoi": "sans promo : rien de sûr", "normaux": [{"enseigne": "Lidl", "prix": 1.5, "quantite": "250 g", "ean": "", "niveau": "possible", "nom": "Pâtes"}], "promo": null, "attendu": null}
+  ],
   "releves": [
     {"brut": {"product_code": "3", "location_id": 7, "price": 8.85, "price_without_discount": 12.79, "currency": "EUR", "date": "2026-12-21", "discount_type": "LOYALTY_PROGRAM", "product": {"product_name": "Huile d'olive", "brands": "Bio X", "quantity": "1 l", "labels_tags": ["en:organic"]}, "location": {"osm_brand": null, "osm_name": "Naturalia", "osm_address_city": "Lyon"}},
      "attendu": {"cle": "fr-3-7|2027-01-04", "enseigne": "Naturalia", "ville": "Lyon", "pays": "FR", "reduction": 31, "condition": "avec la carte du magasin", "bio": true}},

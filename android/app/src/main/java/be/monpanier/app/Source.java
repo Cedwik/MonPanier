@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,18 +22,21 @@ import org.json.JSONObject;
 /** Seul endroit qui lit les promos : PrijsProfeet pour la Belgique, Open Prices (ODbL) pour la France. Une instance par vérification : une même question n'est posée qu'une fois. */
 final class Source {
     private static final String API = "https://www.prijsprofeet.be/api/v1/search";
-    private static final int PAGES_MAX = 3; // 300 promotions par recherche
+    private static final int PAGES_MAX = 3;
+    /** Codes-barres dont on cherche le prix hors promo, par produit. */
+    private static final int CODES_MAX = 4; // 300 promotions par recherche
     private final Map<String, JSONArray> dejaLues = new HashMap<>();
+    private final Map<String, List<Promo>> normaux = new HashMap<>();
     private List<Promo> releves;
 
     static String aujourdhui() {
         return LocalDate.now(ZoneId.of("Europe/Brussels")).toString();
     }
 
-    record Lecture(List<Promo> trouvees, boolean complet) {}
+    record Lecture(List<Promo> trouvees, List<Promo> normaux, boolean complet) {}
 
     /** Si un pays ne répond pas, ses promos déjà connues restent. */
-    Lecture promosPour(Attente a, Set<String> pays, List<Promo> anciennes) {
+    Lecture promosPour(Attente a, Set<String> pays, List<Promo> anciennes, List<Promo> anciensNormaux) {
         List<Promo> promos = new ArrayList<>();
         boolean complet = true;
         for (String p : pays) {
@@ -43,7 +47,25 @@ final class Source {
                 for (Promo ancienne : anciennes) if (ancienne.pays().equals(p)) promos.add(ancienne);
             }
         }
-        return new Lecture(Coeur.trouver(a, promos), complet);
+        List<Promo> trouvees = Coeur.trouver(a, promos);
+        Set<String> codes = new LinkedHashSet<>();
+        codes.add(a.ean());
+        for (Promo p : trouvees) if (p.niveau() == Promo.Niveau.EXACT) codes.add(p.ean());
+        codes.remove("");
+        List<Promo> releves = new ArrayList<>();
+        codes.stream().limit(CODES_MAX).forEach(ean -> pays.forEach(p -> releves.addAll(relevesNormaux(ean, p))));
+        return new Lecture(trouvees, Coeur.prixNormaux(a, promos, releves, anciensNormaux, aujourdhui()), complet);
+    }
+
+    /** Prix hors promo vus en rayon pour ce code-barres. Un simple complément : sans réponse, on s'en passe. */
+    private List<Promo> relevesNormaux(String ean, String pays) {
+        return normaux.computeIfAbsent(pays + "|" + ean, cle -> {
+            try {
+                return lireOpenPrices("price_is_discounted=false&product_code=" + ean, pays, Coeur.JOURS_NORMAUX);
+            } catch (IOException e) {
+                return List.of();
+            }
+        });
     }
 
     private List<Promo> promosBelges(Attente a) throws IOException {
@@ -64,13 +86,17 @@ final class Source {
 
     /** Toutes les promos relevées en France depuis deux semaines : assez peu nombreuses pour être lues d'un coup. */
     private List<Promo> relevesFrancais() throws IOException {
-        if (releves != null) return releves;
+        if (releves == null) releves = lireOpenPrices("price_is_discounted=true", "FR", Coeur.JOURS_RELEVES);
+        return releves;
+    }
+
+    private static List<Promo> lireOpenPrices(String filtre, String pays, int jours) throws IOException {
         List<Promo> r = new ArrayList<>();
-        String depuis = LocalDate.parse(aujourdhui()).minusDays(Coeur.JOURS_RELEVES).toString();
+        String depuis = LocalDate.parse(aujourdhui()).minusDays(jours).toString();
         for (int page = 1; page <= PAGES_MAX; page++) {
             try {
-                JSONObject reponse = new JSONObject(telecharger("https://prices.openfoodfacts.org/api/v1/prices"
-                        + "?price_is_discounted=true&location__osm_address_country_code=FR&currency=EUR&order_by=-date"
+                JSONObject reponse = new JSONObject(telecharger("https://prices.openfoodfacts.org/api/v1/prices?" + filtre
+                        + "&location__osm_address_country_code=" + pays + "&currency=EUR&order_by=-date"
                         + "&date__gte=" + depuis + "&size=100&page=" + page));
                 JSONArray lot = reponse.getJSONArray("items");
                 for (int i = 0; i < lot.length(); i++) {
@@ -82,7 +108,6 @@ final class Source {
                 throw new IOException("réponse inattendue", e);
             }
         }
-        releves = r;
         return r;
     }
 

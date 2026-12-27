@@ -1,13 +1,14 @@
 import { listeDeroulante } from "./choix.js";
-import { ENSEIGNES, ENSEIGNES_FRANCE, exporter, importer, indexer, lienCatalogues, lireCode, marquesDe, memeAttente, mots, PAYS, suggerer } from "./coeur.js";
+import { ENSEIGNES, ENSEIGNES_FRANCE, exporter, importer, indexer, lienCatalogues, lireCode, marquesDe, memeAttente, memeMagasin, moinsCher, mots, PAYS, suggerer } from "./coeur.js";
 import { scanPossible, scanner } from "./scan.js";
-import { ficheDuCode, promosPour } from "./source.js";
+import { dateDuJour, ficheDuCode, promosPour } from "./source.js";
 
-const VERSION = { numero: "1.6", date: "26/12/2026" };
+const VERSION = { numero: "1.7", date: "27/12/2026" };
 const CLE_LISTE = "monpanier.attentes";
 const CLE_PAYS = "monpanier.pays";
 const CLE_TAILLE = "monpanier.taille";
 const CLE_PROMOS = "monpanier.promos";
+const CLE_NORMAUX = "monpanier.normaux";
 const FRAICHEUR = 6 * 3600e3; // on relit la source après 6 h
 const PEREMPTION = 24 * 3600e3; // conditions de PrijsProfeet : rien d'affiché au-delà de 24 h
 
@@ -21,6 +22,7 @@ const TITRE_AJOUT = $("titre-formulaire").textContent;
 
 let attentes = lire(CLE_LISTE, []);
 let promos = lire(CLE_PROMOS, {}); // id -> { quand, trouvees } ou { quand, trouvees, probleme }
+let normaux = lire(CLE_NORMAUX, {}); // id -> prix hors promo déjà vus
 let pays = lire(CLE_PAYS, Object.keys(PAYS));
 let reduite = lire(CLE_TAILLE, "normale") === "reduite";
 const ouverts = new Set(); // articles dépliés en taille réduite
@@ -46,11 +48,41 @@ function resultat(attente) {
 function enregistrer() {
   ecrire(CLE_LISTE, attentes);
   const ids = new Set(attentes.map((a) => a.id));
-  promos = Object.fromEntries(Object.entries(promos).filter(([id]) => ids.has(id)));
+  const garder = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => ids.has(id)));
+  promos = garder(promos);
+  normaux = garder(normaux);
   ecrire(CLE_PROMOS, promos);
+  ecrire(CLE_NORMAUX, normaux);
 }
 
-function dessinerPromo(p) {
+function prixNormal(a, p) {
+  const connus = (normaux[a.id] ?? []).filter((n) => pays.includes(n.pays));
+  if (p?.prixAvant != null) connus.push({ ...p, prix: p.prixAvant, debut: p.pays === "FR" ? p.debut : dateDuJour() });
+  return moinsCher(connus, p);
+}
+
+/** « 1,85 € chez Delhaize », avec la date quand le prix n'est pas du jour. */
+function ouNormal(n, promo) {
+  const ici = promo && memeMagasin(n, promo);
+  return [
+    `${euros(n.prix)} ${ici ? "dans ce magasin" : `chez ${n.enseigne}`}`,
+    !ici && n.pays === "FR" && [n.ville, "France"].filter(Boolean).join(", "),
+    n.debut !== dateDuJour() && `vu le ${date(n.debut)}`,
+  ].filter(Boolean).join(", ");
+}
+
+/** Le prix normal le moins cher face à cette promo, et ce que la promo fait gagner. */
+function dessinerEcart(p, a) {
+  const n = prixNormal(a, p);
+  if (!n) return el("div", { className: "normal" }, "Prix normal inconnu pour ce format.");
+  const ecart = p.prix == null ? null : Math.round((n.prix - p.prix) * 100) / 100;
+  return el("div", { className: "normal" },
+    `Prix normal le moins cher : ${ouNormal(n, p)}.`,
+    ecart != null && el("strong", {}, ecart > 0 ? `La promo est ${euros(ecart)} moins chère.`
+      : ecart < 0 ? `La promo est ${euros(-ecart)} plus chère.` : "La promo est au même prix."));
+}
+
+function dessinerPromo(p, a) {
   const quand = p.pays === "FR" ? `vu le ${date(p.debut)}${p.ville && ` à ${p.ville}`}` : [p.aVenir && p.debut && `à partir du ${date(p.debut)}`, p.fin && `jusqu'au ${date(p.fin)}`]
     .filter(Boolean).join(", ");
   const avant = [p.prixAvant != null && `au lieu de ${euros(p.prixAvant)}`, p.reduction && `−${p.reduction} %`]
@@ -62,6 +94,7 @@ function dessinerPromo(p) {
       el("div", {}, [p.nom, p.quantite].filter(Boolean).join(", ")),
       p.condition && el("div", { className: "condition" }, `Prix ${p.condition}`),
       avant && el("div", { className: "avant" }, avant),
+      dessinerEcart(p, a),
       quand && el("div", {}, quand.charAt(0).toUpperCase() + quand.slice(1)),
       p.niveau === "possible" && el("div", { className: "doute" }, "Votre produit n'est pas cité mot pour mot : à vérifier."),
       p.lien && el("a", { href: p.lien, target: "_blank", rel: "noopener" }, "Voir l'offre")));
@@ -72,9 +105,10 @@ function dessinerResume(a) {
   const r = resultat(a);
   const p = r?.trouvees[0];
   const ouvert = ouverts.has(a.id);
+  const normal = prixNormal(a, p);
   const detail = p ? [p.enseigne, p.pays === "FR" && `${p.ville} (France)`.trim(), p.condition, p.aVenir && p.debut && `à partir du ${date(p.debut)}`,
-    p.niveau === "possible" && "à vérifier"].filter(Boolean).join(", ")
-    : r?.probleme ? "Vérification impossible" : r ? "Pas de promo pour le moment" : a.marque;
+    p.niveau === "possible" && "à vérifier", normal && `prix normal ${euros(normal.prix)}`].filter(Boolean).join(", ")
+    : r?.probleme ? "Vérification impossible" : r ? ["Pas de promo pour le moment", normal && `prix normal ${euros(normal.prix)}`].filter(Boolean).join(", ") : a.marque;
   return el("button", {
     type: "button", className: "resume", ariaExpanded: String(ouvert),
     onclick: () => {
@@ -102,24 +136,27 @@ function dessinerDetails(a) {
     a.prixMax != null && `${euros(a.prixMax)} maximum`,
     a.enseignes.length ? a.enseignes.join(", ") : "Toutes enseignes",
   ].filter(Boolean).join(", ");
+  // Aucune promo comparable à un prix normal : on montre au moins celui du produit.
+  const normal = r && !r.trouvees.some((p) => prixNormal(a, p)) && prixNormal(a);
   const blocs = [
     el("div", { className: "attente" },
       el("div", {},
         el("h3", {}, a.produit),
         el("p", {}, details),
-        r && !r.trouvees.length && !r.probleme && el("p", {}, "Pas de promo pour le moment.")),
+        r && !r.trouvees.length && !r.probleme && el("p", {}, "Pas de promo pour le moment."),
+        normal && el("p", {}, `Prix normal le moins cher : ${ouNormal(normal)}${normal.quantite && ` (${normal.quantite})`}.`)),
       el("div", { className: "outils" },
         el("button", { type: "button", className: "discret", ariaLabel: `Modifier ${a.produit}`, onclick: () => modifier(a) }, "Modifier"),
         el("button", { type: "button", className: "discret", ariaLabel: `Retirer ${a.produit}`, onclick: () => demanderRetrait(a) }, "Retirer")))];
   if (r?.trouvees.length) {
     const visibles = r.trouvees.slice(0, 4);
-    const ul = el("ul", { className: "promos" }, ...visibles.map(dessinerPromo));
+    const ul = el("ul", { className: "promos" }, ...visibles.map((p) => dessinerPromo(p, a)));
     blocs.push(ul);
     const reste = r.trouvees.slice(4);
     if (reste.length) {
       blocs.push(el("button", {
         type: "button", className: "discret reste",
-        onclick: (e) => { ul.append(...reste.map(dessinerPromo)); e.target.remove(); },
+        onclick: (e) => { ul.append(...reste.map((p) => dessinerPromo(p, a))); e.target.remove(); },
       }, reste.length === 1 ? "Voir 1 autre offre" : `Voir ${reste.length} autres offres`));
     }
   }
@@ -158,7 +195,9 @@ async function verifier(cibles) {
   // Une à une : la source limite le nombre de demandes par minute.
   for (const a of cibles) {
     const anciennes = resultat(a);
-    const { trouvees, complet } = await promosPour(a, pays, anciennes?.trouvees ?? [], dejaLues);
+    const { trouvees, normaux: lus, complet } =
+      await promosPour(a, pays, anciennes?.trouvees ?? [], normaux[a.id] ?? [], dejaLues);
+    normaux[a.id] = lus;
     promos[a.id] = complet ? { quand: Date.now(), trouvees } : {
       quand: anciennes?.quand ?? Date.now(),
       trouvees,

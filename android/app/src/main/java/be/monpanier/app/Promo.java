@@ -11,6 +11,15 @@ record Promo(String cle, String nom, String marque, String ean, String enseigne,
 
     enum Niveau { EXACT, POSSIBLE }
 
+    /** Le même article hors promo ; « debut » devient le jour où ce prix a été vu. */
+    Promo normale(Double prixNormal, String vu, Niveau n) {
+        return new Promo(cle, nom, marque, ean, enseigne, pays, ville, prixNormal, null, null, vu, null, false, bio, quantite, "", null, n);
+    }
+
+    boolean memeMagasin(Promo p) {
+        return pays.equals(p.pays) && enseigne.equals(p.enseigne) && ville.equals(p.ville);
+    }
+
     Promo avec(Niveau n) {
         return new Promo(cle, nom, marque, ean, enseigne, pays, ville, prix, prixAvant, reduction, debut, fin, aVenir, bio,
                 quantite, condition, lien, n);

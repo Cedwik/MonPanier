@@ -49,11 +49,13 @@ final class Controle {
             boolean complet = true;
             for (Attente a : cibles) {
                 Depot.Resultat ancien = depot.resultat(a.id());
-                Source.Lecture lecture = source.promosPour(a, pays, ancien == null ? List.of() : ancien.trouvees());
+                Source.Lecture lecture = source.promosPour(a, pays, ancien == null ? List.of() : ancien.trouvees(),
+                        depot.normaux(a.id()));
                 complet &= lecture.complet();
                 long quand = lecture.complet() || ancien == null ? System.currentTimeMillis() : ancien.quand();
                 // Pays changés pendant la lecture : ce résultat ne correspond plus au choix.
                 if (!pays.equals(depot.pays())) break;
+                depot.noterNormaux(a.id(), lecture.normaux());
                 depot.noter(a.id(), new Depot.Resultat(quand, lecture.trouvees(), !lecture.complet()));
                 // Sans autorisation, rien n'est marqué comme signalé : l'alerte reste due.
                 if (!avertir) depot.nouvelles(a, lecture.trouvees());

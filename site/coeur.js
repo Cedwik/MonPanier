@@ -188,7 +188,7 @@ export function decaler(jour, jours) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Convertit un relevé Open Prices : une promo vue en rayon en France par un client, sans date de fin connue. */
+/** Convertit un relevé Open Prices : un prix vu en rayon par un client, sans date de fin connue. */
 export function lireReleve(brut) {
   const nom = brut.product?.product_name;
   const lieu = brut.location;
@@ -203,7 +203,7 @@ export function lireReleve(brut) {
     marque: brut.product.brands ?? "",
     ean: String(brut.product_code ?? ""),
     enseigne: String(lieu.osm_brand || lieu.osm_name || "Magasin"),
-    pays: "FR",
+    pays: lieu.osm_address_country_code === "BE" ? "BE" : "FR",
     ville: String(lieu.osm_address_city ?? ""),
     prix,
     prixAvant: baisse ? prixAvant : null,
@@ -239,6 +239,61 @@ export function trouver(attente, promos) {
       Number(a.aVenir) - Number(b.aVenir) ||
       (b.reduction ?? 0) - (a.reduction ?? 0));
 }
+
+const JOURS_NORMAUX = 180;
+
+/** Contenance en grammes, millilitres ou pièces : « 6 x 1,5 l » vaut 9000 ml. null si elle ne se lit pas. */
+export function contenance(quantite) {
+  const m = /(?:(\d+)\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|ml|cl|dl|liter|litres?|l|stuks?|st|pi[eè]ces?|pcs)(?![a-z])/i.exec(quantite ?? "");
+  if (!m) return null;
+  const unite = m[3].toLowerCase();
+  const [base, facteur] = unite === "kg" ? ["g", 1000] : unite.startsWith("g") ? ["g", 1]
+    : unite === "ml" ? ["ml", 1] : unite === "cl" ? ["ml", 10] : unite === "dl" ? ["ml", 100]
+      : unite.startsWith("l") ? ["ml", 1000] : ["piece", 1];
+  return { base, valeur: (Number(m[1]) || 1) * Number(m[2].replace(",", ".")) * facteur };
+}
+
+/**
+ * Prix hors promo connus pour ce produit, au même format que les promos (« debut » est le jour où le prix a été vu) :
+ * le prix d'avant de chaque promo, les relevés en rayon, et ceux déjà notés depuis six mois.
+ */
+export function prixNormaux(attente, promos, releves, anciens, aujourdhui) {
+  const voulu = { ...attente, prixMax: null };
+  const avantPromo = trouver(voulu, promos).filter((p) => p.prixAvant != null)
+    .map((p) => ({ ...p, prix: p.prixAvant, debut: p.pays === "FR" ? p.debut : aujourdhui }));
+  const enRayon = releves.filter((p) => !attente.enseignes?.length || attente.enseignes.some((e) => memeEnseigne(e, p)))
+    .map((p) => ({ ...p, niveau: "exact" }));
+  const parMagasin = new Map();
+  const limite = decaler(aujourdhui, -JOURS_NORMAUX);
+  for (const p of [...anciens, ...avantPromo, ...enRayon]) {
+    const cle = [p.pays, p.enseigne, p.ville, p.ean || p.nom].join("|");
+    const connu = parMagasin.get(cle);
+    if (p.debut >= limite && (!connu || p.debut >= connu.debut)) {
+      parMagasin.set(cle, { ...p, prixAvant: null, reduction: null, fin: null, aVenir: false, condition: "", lien: null });
+    }
+  }
+  return [...parMagasin.values()];
+}
+
+/** Le prix normal le moins cher : pour la même contenance que cette promo, ou au kilo ou au litre sans promo. */
+export function moinsCher(normaux, promo = null) {
+  if (promo) {
+    const voulue = contenance(promo.quantite);
+    return normaux.filter((n) => {
+      if (memeMagasin(n, promo) && n.ean === promo.ean && n.nom === promo.nom) return true;
+      const lue = contenance(n.quantite);
+      const egales = voulue && lue && voulue.base === lue.base && Math.abs(voulue.valeur - lue.valeur) < 0.01 * lue.valeur;
+      if (promo.ean && n.ean === promo.ean) return egales || !voulue || !lue;
+      return egales && n.niveau === "exact" && promo.niveau === "exact";
+    }).sort((a, b) => a.prix - b.prix)[0] ?? null;
+  }
+  const surs = normaux.filter((n) => n.niveau === "exact");
+  const mesures = surs.filter((n) => contenance(n.quantite));
+  const valeur = (n) => (mesures.length ? n.prix / contenance(n.quantite).valeur : n.prix);
+  return (mesures.length ? mesures : surs).sort((a, b) => valeur(a) - valeur(b))[0] ?? null;
+}
+
+export const memeMagasin = (a, b) => a.pays === b.pays && a.enseigne === b.enseigne && a.ville === b.ville;
 
 /** Prépare le catalogue ([produit, marque] du plus courant au plus rare) pour une recherche à chaque lettre. */
 export function indexer(catalogue) {

@@ -22,6 +22,13 @@ La liste reste sur l'appareil : sans compte. Un code, dans les Réglages, la cop
 - **Jaune** : tous les mots du produit sont dans l'annonce.
 - **Pointillés** : la marque correspond, mais l'annonce est générale (« pasta De Cecco ») ou ne cite pas un détail comme « bio ». À vérifier en magasin.
 
+## Prix normal
+
+Sous chaque promo : le prix hors promo le moins cher connu pour la même contenance, et l'écart. Il vient du prix d'avant des
+promos (PrijsProfeet), des relevés en rayon d'Open Prices pour le code-barres, et de ceux que l'appareil a déjà vus depuis six
+mois. Le prix en rayon de tout l'assortiment belge existe chez PrijsProfeet, mais dans une formule payante : une enseigne qui n'a
+jamais eu ce produit en promo peut donc manquer.
+
 ## Pays
 
 Belgique et France s'activent séparément dans les Réglages. Les promos françaises sont en bleu et viennent

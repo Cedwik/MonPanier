@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { comparer, exporter, importer, indexer, lienCatalogues, lireCode, lireFiche, lirePromo, lireReleve, requetes, suggerer, trouver } from "../site/coeur.js";
+import { comparer, exporter, importer, indexer, lienCatalogues, lireCode, lireFiche, lirePromo, lireReleve, contenance, moinsCher, prixNormaux, requetes, suggerer, trouver } from "../site/coeur.js";
 
 const cas = JSON.parse(readFileSync(new URL("./cas.json", import.meta.url)));
 
@@ -13,6 +13,23 @@ for (const c of cas.requetes) {
 }
 for (const c of cas.codes) test(`code : ${c.lu}`, () => assert.equal(lireCode(c.lu), c.attendu));
 for (const c of cas.catalogues) test(`catalogues : ${c.attendu}`, () => assert.equal(lienCatalogues({ marque: "", ...c.attente }, c.enseigne), c.attendu));
+for (const [texte, base, valeur] of cas.contenances) {
+  test(`contenance : ${texte}`, () => assert.deepEqual(contenance(texte), base ? { base, valeur } : null));
+}
+const enBelgique = (p) => p && { pays: "BE", ville: "", ...p };
+for (const c of cas.moinsCher) {
+  test(`moins cher : ${c.quoi}`, () =>
+    assert.equal(moinsCher(c.normaux.map(enBelgique), enBelgique(c.promo))?.enseigne ?? null, c.attendu));
+}
+test("prix normaux : prix d'avant, relevés et mémoire de six mois", () => {
+  const p = (enseigne, champs) => ({ cle: enseigne, nom: "Riz", marque: "", ean: "", enseigne, pays: "BE", ville: "", quantite: "1 kg", ...champs });
+  const lus = prixNormaux({ produit: "riz", marque: "", ean: "", prixMax: 1, enseignes: ["Colruyt", "Lidl", "Aldi"] },
+    [p("Colruyt", { prix: 2, prixAvant: 3 }), p("Delhaize", { prix: 1, prixAvant: 2 })],
+    [p("Lidl", { prix: 2.5, debut: "2026-12-01" })],
+    [p("Colruyt", { prix: 9, debut: "2026-12-02", niveau: "exact" }), p("Aldi", { prix: 1, debut: "2026-01-01", niveau: "exact" })],
+    "2026-12-27");
+  assert.deepEqual(lus.map((n) => [n.enseigne, n.prix, n.debut]), [["Colruyt", 3, "2026-12-27"], ["Lidl", 2.5, "2026-12-01"]]);
+});
 for (const [i, c] of cas.releves.entries()) {
   test(`releve ${i}`, () => {
     const promo = lireReleve(c.brut);

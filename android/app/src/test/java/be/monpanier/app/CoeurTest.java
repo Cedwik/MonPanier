@@ -55,6 +55,46 @@ public class CoeurTest {
         }
     }
 
+    private static Promo normal(JSONObject o) throws Exception {
+        return new Promo("", o.getString("nom"), "", o.getString("ean"), o.getString("enseigne"), "BE", "", o.getDouble("prix"), null, null,
+                "2026-12-27", null, false, false, o.getString("quantite"), "", null,
+                Promo.Niveau.valueOf(o.getString("niveau").toUpperCase(java.util.Locale.ROOT)));
+    }
+
+    @Test public void prixNormalLeMoinsCher() throws Exception {
+        for (JSONObject c : cas("moinsCher")) {
+            List<Promo> normaux = new java.util.ArrayList<>();
+            for (int i = 0; i < c.getJSONArray("normaux").length(); i++) normaux.add(normal(c.getJSONArray("normaux").getJSONObject(i)));
+            Promo p = Coeur.moinsCher(normaux, c.isNull("promo") ? null : normal(c.getJSONObject("promo")));
+            assertEquals(c.getString("quoi"), c.isNull("attendu") ? null : c.getString("attendu"), p == null ? null : p.enseigne());
+        }
+    }
+
+    @Test public void contenances() throws Exception {
+        String texte = new String(Files.readAllBytes(Paths.get(System.getProperty("cas"))), StandardCharsets.UTF_8);
+        JSONArray t = new JSONObject(texte).getJSONArray("contenances");
+        for (int i = 0; i < t.length(); i++) {
+            Coeur.Contenance c = Coeur.contenance(t.getJSONArray(i).getString(0));
+            String base = t.getJSONArray(i).getString(1);
+            assertEquals(base.isEmpty() ? null : new Coeur.Contenance(base, t.getJSONArray(i).getDouble(2)), c);
+        }
+    }
+
+    @Test public void prixNormauxEtMemoire() {
+        Attente a = new Attente("a", "riz", "", "", 1.0, List.of("Colruyt", "Lidl", "Aldi"));
+        List<Promo> lus = Coeur.prixNormaux(a, List.of(riz("Colruyt", 2, 3.0, null), riz("Delhaize", 1, 2.0, null)),
+                List.of(riz("Lidl", 2.5, null, "2026-12-01")),
+                List.of(riz("Colruyt", 9, null, "2026-12-02"), riz("Aldi", 1, null, "2026-01-01")), "2026-12-27");
+        assertEquals(2, lus.size());
+        assertEquals("Colruyt 3.0 2026-12-27", lus.get(0).enseigne() + " " + lus.get(0).prix() + " " + lus.get(0).debut());
+        assertEquals("Lidl", lus.get(1).enseigne());
+    }
+
+    private static Promo riz(String enseigne, double prix, Double avant, String vu) {
+        return new Promo(enseigne, "Riz", "", "", enseigne, "BE", "", prix, avant, null, vu, null, false, false, "1 kg", "", null,
+                Promo.Niveau.EXACT);
+    }
+
     @Test public void relevesFrancais() throws Exception {
         for (JSONObject c : cas("releves")) {
             Promo p = Coeur.lireReleve(c.getJSONObject("brut"));

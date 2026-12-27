@@ -210,6 +210,16 @@ public class MainActivity extends Activity {
         return bloc;
     }
 
+    private Promo moinsCher(Attente a, Promo p) {
+        Set<String> pays = depot.pays();
+        List<Promo> normaux = new ArrayList<>(depot.normaux(a.id()));
+        normaux.removeIf(n -> !pays.contains(n.pays()));
+        if (p != null && p.prixAvant() != null) {
+            normaux.add(p.normale(p.prixAvant(), p.enFrance() ? p.debut() : Source.aujourdhui(), p.niveau()));
+        }
+        return Coeur.moinsCher(normaux, p);
+    }
+
     /** Ligne unique de la taille réduite ; le détail s'ouvre au toucher. */
     private View resume(Attente a) {
         Depot.Resultat r = depot.resultat(a.id());
@@ -226,6 +236,8 @@ public class MainActivity extends Activity {
         } else if (!a.marque().isEmpty()) {
             infos.add(a.marque());
         }
+        Promo normal = r == null ? null : moinsCher(a, p);
+        if (normal != null) infos.add("prix normal " + Ui.euros(normal.prix()));
         LinearLayout l = Ui.ligne(this);
         l.setMinimumHeight(Ui.dp(this, 56));
         l.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
@@ -268,7 +280,7 @@ public class MainActivity extends Activity {
         Depot.Resultat r = depot.resultat(a.id());
         if (r != null) {
             List<Promo> visibles = r.trouvees().subList(0, Math.min(MAX_VISIBLES, r.trouvees().size()));
-            for (Promo p : visibles) corps.addView(promo(p), Ui.large(this, 12));
+            for (Promo p : visibles) corps.addView(promo(p, a), Ui.large(this, 12));
             int reste = r.trouvees().size() - visibles.size();
             if (reste > 0) {
                 Button plus = Ui.bouton(this, reste == 1 ? "Voir 1 autre offre" : "Voir " + reste + " autres offres",
@@ -277,7 +289,7 @@ public class MainActivity extends Activity {
                     int place = corps.indexOfChild(plus);
                     corps.removeView(plus);
                     for (Promo p : r.trouvees().subList(MAX_VISIBLES, r.trouvees().size())) {
-                        corps.addView(promo(p), place++, Ui.large(this, 12));
+                        corps.addView(promo(p, a), place++, Ui.large(this, 12));
                     }
                 });
                 corps.addView(plus, Ui.large(this, 12));
@@ -287,6 +299,12 @@ public class MainActivity extends Activity {
                         16, R.color.erreur), Ui.large(this, 8));
             } else if (r.trouvees().isEmpty()) {
                 corps.addView(Ui.texte(this, "Pas de promo pour le moment.", 16, R.color.second));
+            }
+            // Aucune promo comparable à un prix normal : on montre au moins celui du produit.
+            Promo normal = r.trouvees().stream().allMatch(p -> moinsCher(a, p) == null) ? moinsCher(a, null) : null;
+            if (normal != null) {
+                corps.addView(Ui.texte(this, "Prix normal le moins cher : " + Ui.ouNormal(normal, null)
+                        + (normal.quantite().isEmpty() ? "." : " (" + normal.quantite() + ")."), 16, R.color.texte));
             }
         }
 
@@ -328,7 +346,7 @@ public class MainActivity extends Activity {
         return fond;
     }
 
-    private View promo(Promo p) {
+    private View promo(Promo p, Attente a) {
         boolean sur = p.niveau() == Promo.Niveau.EXACT;
         int encre = encre(p);
         LinearLayout l = Ui.colonne(this);
@@ -345,6 +363,10 @@ public class MainActivity extends Activity {
         if (!p.condition().isEmpty()) l.addView(Ui.gras(this, "Prix " + p.condition(), 16, encre));
         String avant = Ui.avant(p);
         if (!avant.isEmpty()) l.addView(Ui.texte(this, avant, 15, encre));
+        Promo normal = moinsCher(a, p);
+        l.addView(Ui.texte(this, normal == null ? "Prix normal inconnu pour ce format."
+                : "Prix normal le moins cher : " + Ui.ouNormal(normal, p) + ".", 16, encre), Ui.large(this, 6));
+        if (normal != null && p.prix() != null) l.addView(Ui.gras(this, Ui.ecart(normal, p), 16, encre));
         String periode = Ui.periode(p);
         if (!periode.isEmpty()) {
             l.addView(Ui.texte(this, periode.substring(0, 1).toUpperCase(Ui.BELGE) + periode.substring(1), 16, encre));

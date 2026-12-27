@@ -112,13 +112,35 @@ final class Depot {
         }
     }
 
+    /** Prix hors promo déjà vus pour ce produit, dans tous les pays. */
+    List<Promo> normaux(String id) {
+        List<Promo> r = new ArrayList<>();
+        try {
+            JSONArray t = new JSONArray(prefs.getString("normaux." + id, "[]"));
+            for (int i = 0; i < t.length(); i++) r.add(lire(t.getJSONObject(i)));
+        } catch (JSONException e) {
+            return List.of();
+        }
+        return r;
+    }
+
+    void noterNormaux(String id, List<Promo> normaux) {
+        try {
+            JSONArray t = new JSONArray();
+            for (Promo p : normaux) t.put(ecrire(p));
+            prefs.edit().putString("normaux." + id, t.toString()).apply();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Oublie les résultats des produits retirés de la liste. */
     void nettoyer() {
         Set<String> gardes = new HashSet<>();
-        for (Attente a : attentes()) gardes.add("resultat." + a.id());
+        for (Attente a : attentes()) gardes.addAll(List.of("resultat." + a.id(), "normaux." + a.id()));
         SharedPreferences.Editor e = prefs.edit();
         for (String cle : prefs.getAll().keySet()) {
-            if (cle.startsWith("resultat.") && !gardes.contains(cle)) e.remove(cle);
+            if ((cle.startsWith("resultat.") || cle.startsWith("normaux.")) && !gardes.contains(cle)) e.remove(cle);
         }
         e.apply();
     }

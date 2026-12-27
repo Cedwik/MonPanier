@@ -10,9 +10,11 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -241,7 +243,7 @@ final class Coeur {
 
     static final int JOURS_RELEVES = 14;
 
-    /** Relevé Open Prices : une promo vue en rayon en France par un client, sans date de fin connue. */
+    /** Relevé Open Prices : un prix vu en rayon par un client, sans date de fin connue. */
     static Promo lireReleve(JSONObject o) {
         JSONObject produit = o.optJSONObject("product");
         JSONObject lieu = o.optJSONObject("location");
@@ -264,7 +266,8 @@ final class Coeur {
         for (int i = 0; labels != null && i < labels.length(); i++) bio |= "en:organic".equals(labels.optString(i));
         String code = texte(o, "product_code");
         return new Promo("fr-" + code + "-" + texte(o, "location_id") + "|" + LocalDate.parse(vu).plusDays(JOURS_RELEVES),
-                nom, texte(produit, "brands"), code, enseigne.isEmpty() ? "Magasin" : enseigne, "FR",
+                nom, texte(produit, "brands"), code, enseigne.isEmpty() ? "Magasin" : enseigne,
+                texte(lieu, "osm_address_country_code").equals("BE") ? "BE" : "FR",
                 texte(lieu, "osm_address_city"), prix, baisse ? avant : null,
                 baisse ? (Integer) (int) Math.round((1 - prix / avant) * 100) : null, vu, null, false, bio,
                 texte(produit, "quantity"), condition, null, null);
@@ -292,6 +295,74 @@ final class Coeur {
         r.sort(Comparator.comparing(Promo::niveau).thenComparing(Promo::aVenir)
                 .thenComparing(p -> p.reduction() == null ? 0 : -p.reduction()));
         return r;
+    }
+
+    static final int JOURS_NORMAUX = 180;
+
+    record Contenance(String base, double valeur) {
+        boolean egale(Contenance c) {
+            return base.equals(c.base) && Math.abs(valeur - c.valeur) < 0.01 * c.valeur;
+        }
+    }
+
+    private static final Pattern CONTENANCE = Pattern.compile("(?:(\\d+)\\s*[x×*]\\s*)?(\\d+(?:[.,]\\d+)?)\\s*"
+            + "(kg|gram|gr|g|ml|cl|dl|liter|litres?|l|stuks?|st|pi[eè]ces?|pcs)(?![a-z])", Pattern.CASE_INSENSITIVE);
+
+    /** Contenance en grammes, millilitres ou pièces : « 6 x 1,5 l » vaut 9000 ml. null si elle ne se lit pas. */
+    static Contenance contenance(String quantite) {
+        Matcher m = CONTENANCE.matcher(quantite);
+        if (!m.find()) return null;
+        String unite = m.group(3).toLowerCase(Locale.ROOT);
+        String base = unite.equals("kg") || unite.startsWith("g") ? "g"
+                : unite.matches("ml|cl|dl|l.*") ? "ml" : "piece";
+        int facteur = unite.equals("kg") || unite.startsWith("l") ? 1000 : unite.equals("cl") ? 10 : unite.equals("dl") ? 100 : 1;
+        int lot = m.group(1) == null ? 1 : Math.max(1, Integer.parseInt(m.group(1)));
+        return new Contenance(base, lot * Double.parseDouble(m.group(2).replace(',', '.')) * facteur);
+    }
+
+    /**
+     * Prix hors promo connus pour ce produit (« debut » est le jour où le prix a été vu) :
+     * le prix d'avant de chaque promo, les relevés en rayon, et ceux déjà notés depuis six mois.
+     */
+    static List<Promo> prixNormaux(Attente a, List<Promo> promos, List<Promo> releves, List<Promo> anciens, String aujourdhui) {
+        Attente voulu = new Attente(a.id(), a.produit(), a.marque(), a.ean(), null, a.enseignes());
+        List<Promo> lus = new ArrayList<>(anciens);
+        for (Promo p : trouver(voulu, promos)) {
+            if (p.prixAvant() != null) lus.add(p.normale(p.prixAvant(), p.enFrance() ? p.debut() : aujourdhui, p.niveau()));
+        }
+        for (Promo p : releves) {
+            if (a.enseignes().isEmpty() || a.enseignes().stream().anyMatch(e -> memeEnseigne(e, p))) {
+                lus.add(p.normale(p.prix(), p.debut(), Promo.Niveau.EXACT));
+            }
+        }
+        String limite = LocalDate.parse(aujourdhui).minusDays(JOURS_NORMAUX).toString();
+        Map<String, Promo> parMagasin = new LinkedHashMap<>();
+        for (Promo p : lus) {
+            String cle = String.join("|", p.pays(), p.enseigne(), p.ville(), p.ean().isEmpty() ? p.nom() : p.ean());
+            Promo connu = parMagasin.get(cle);
+            if (p.debut().compareTo(limite) >= 0 && (connu == null || p.debut().compareTo(connu.debut()) >= 0)) parMagasin.put(cle, p);
+        }
+        return new ArrayList<>(parMagasin.values());
+    }
+
+    /** Le prix normal le moins cher : pour la même contenance que cette promo, ou au kilo ou au litre sans promo. */
+    static Promo moinsCher(List<Promo> normaux, Promo promo) {
+        if (promo != null) {
+            Contenance voulue = contenance(promo.quantite());
+            return normaux.stream().filter(n -> {
+                if (n.memeMagasin(promo) && n.ean().equals(promo.ean()) && n.nom().equals(promo.nom())) return true;
+                Contenance lue = contenance(n.quantite());
+                boolean egales = voulue != null && lue != null && voulue.egale(lue);
+                if (!promo.ean().isEmpty() && n.ean().equals(promo.ean())) return egales || voulue == null || lue == null;
+                return egales && n.niveau() == Promo.Niveau.EXACT && promo.niveau() == Promo.Niveau.EXACT;
+            }).min(Comparator.comparing(Promo::prix)).orElse(null);
+        }
+        List<Promo> surs = new ArrayList<>(normaux);
+        surs.removeIf(n -> n.niveau() != Promo.Niveau.EXACT);
+        List<Promo> mesures = new ArrayList<>(surs);
+        mesures.removeIf(n -> contenance(n.quantite()) == null);
+        return mesures.isEmpty() ? surs.stream().min(Comparator.comparing(Promo::prix)).orElse(null)
+                : mesures.stream().min(Comparator.comparing(n -> n.prix() / contenance(n.quantite()).valeur())).orElse(null);
     }
 
     static boolean memeAttente(Attente a, Attente b) {

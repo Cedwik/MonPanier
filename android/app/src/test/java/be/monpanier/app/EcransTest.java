@@ -113,6 +113,21 @@ public class EcransTest {
         montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "liste-sombre");
     }
 
+    @Test public void prixNormal() throws Exception {
+        String hier = java.time.LocalDate.parse(Source.aujourdhui()).minusDays(1).toString();
+        Promo cafe = depot.resultat("b").trouvees().get(0);
+        depot.noterNormaux("b", List.of(cafe.normale(10.98, Source.aujourdhui(), Promo.Niveau.EXACT),
+                new Promo("x", "Café", "", "", "Delhaize", "BE", "", 7.99, null, null, hier, null, false, false, "500 g", "", null,
+                        Promo.Niveau.EXACT)));
+        depot.noterNormaux("c", List.of(new Promo("y", "Lessive", "", "", "Lidl", "FR", "Lille", 4.5, null, null, hier, null, false, false,
+                "1 l", "", null, Promo.Niveau.EXACT)));
+        String t = montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "prix-normal").replace('\u00a0', ' ');
+        assertTrue(t, t.contains("Prix normal le moins cher : 7,99 € chez Delhaize, vu le ") && t.contains("La promo est 2,50 € moins chère."));
+        depot.choisirTaille(true);
+        t = montrer(Robolectric.buildActivity(MainActivity.class).setup().get(), "prix-normal-reduit").replace('\u00a0', ' ');
+        assertTrue(t, t.contains("prix normal 7,99 €") && t.contains("Pas de promo pour le moment, prix normal 4,50 €"));
+    }
+
     private void ajouterPromoFrancaise() {
         Depot.Resultat r = depot.resultat("a");
         List<Promo> promos = new ArrayList<>();

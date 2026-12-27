@@ -8,9 +8,9 @@ android {
         applicationId = "be.monpanier.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.6"
-        buildConfigField "String", "DATE_VERSION", '"26/12/2026"'
+        versionCode = 8
+        versionName = "1.7"
+        buildConfigField "String", "DATE_VERSION", '"27/12/2026"'
     }
     // Le catalogue de noms est partagé avec le site.
     sourceSets { main { assets.srcDirs += "../../site/donnees" } }
