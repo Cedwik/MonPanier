@@ -4,6 +4,8 @@ Tâche n°1 : noter un produit et voir s'il est en promo.
 Contexte d'usage : une main, au magasin ou dans le canapé, quelques secondes.
 Lecture Android : utilitaire grand public, ambiance rayon de supermarché, posture Android natif. Expression 5, mouvement 2, densité 4.
 Matière et geste signature : l'étiquette de rayon posée sur son rail. Elle devient jaune, prix énorme, quand la promo est là. Rien d'autre n'est jaune.
+Onglets : « Courses » et « Autres achats », en haut, au toucher ou en glissant le doigt. L'onglet choisi repose sur un rail plein, l'autre sur un filet.
+Autres achats : la même étiquette sur son rail, sans aucune couleur de promo. Le prix est gros, la baisse ou la hausse est écrite en euros, le stock en toutes lettres.
 Dose d'organique (0-3) : 1
 Couleurs (clair / sombre) :
 - fond #e9eeec / #101a17, surface #fbfdfc / #1b2824, une ligne sur deux #f1f6f3 / #21302b
@@ -15,6 +17,6 @@ Tailles d'affichage : normale, ou réduite au choix dans les Réglages (une lign
 Espacements : 4, 8, 12, 16, 24. Marge d'écran 20.
 Mouvement : retour au toucher seulement.
 Ton des textes : « Le rayon est vide. », « Pas de promo pour le moment. », « Votre produit n'est pas cité mot pour mot : à vérifier. »
-Interdits propres à cette appli : jaune hors promo belge, bleu hors promo française, bleu sans le mot « France » ; présenter une promo incertaine comme sûre ; prix sans enseigne ni date quand la source les donne.
+Interdits propres à cette appli : jaune hors promo belge, bleu hors promo française, bleu sans le mot « France », jaune ou bleu dans « Autres achats » ; présenter une promo incertaine comme sûre ; prix sans enseigne ni date quand la source les donne.
 Demandes de l'utilisateur : confirmation avant de retirer un article, en plus de « Annuler » après coup.
 Choix refusés par l'utilisateur, et pourquoi : aucun pour l'instant.

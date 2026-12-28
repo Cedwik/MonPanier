@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -19,6 +21,14 @@ import org.json.JSONException;
 public class ReglagesActivity extends Activity {
     private Depot depot;
     private TextView etatAlertes;
+    private DepotZima zima;
+    private TextView titreZima;
+    private EditText adresseZima;
+    private EditText cleZima;
+    private TextView erreurAdresse;
+    private TextView erreurCle;
+    private TextView retourZima;
+    private Button testerZima;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -67,6 +77,8 @@ public class ReglagesActivity extends Activity {
         l.addView(Ui.lien(this, "Catalogues des hypers Auchan", "https://www.auchan.fr/catalogue/hypermarche"));
         l.addView(Ui.lien(this, "Catalogues E.Leclerc à Lille (Bonial)", "https://www.bonial.fr/Lille/E-Leclerc/p-r140"));
 
+        ajouterZima(l);
+
         l.addView(Ui.gras(this, "Taille des articles", 19, R.color.texte), Ui.large(this, 28));
         RadioGroup tailles = new RadioGroup(this);
         tailles.setOrientation(LinearLayout.HORIZONTAL);
@@ -114,6 +126,72 @@ public class ReglagesActivity extends Activity {
         ScrollView s = new ScrollView(this);
         s.addView(l);
         Ui.montrer(this, s);
+        if (b == null && getIntent().getBooleanExtra("zima", false)) {
+            adresseZima.requestFocus();
+            titreZima.post(() -> s.scrollTo(0, titreZima.getTop()));
+        }
+    }
+
+    private void ajouterZima(LinearLayout l) {
+        zima = new DepotZima(this);
+        titreZima = Ui.gras(this, "Autres achats, sur votre Zima", 19, R.color.texte);
+        l.addView(titreZima, Ui.large(this, 28));
+        l.addView(Ui.texte(this, "L'adresse et la clé restent sur ce téléphone. La clé se trouve dans changedetection.io, Settings, onglet API.",
+                16, R.color.second), Ui.large(this, 4));
+        adresseZima = Ui.champ(l, "Adresse du Zima (ex. 192.168.1.20, port 5005)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        adresseZima.setText(zima.adresse());
+        erreurAdresse = Ui.erreur(l);
+        cleZima = Ui.champ(l, "Clé API", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        cleZima.setText(zima.cle());
+        cleZima.setSaveEnabled(false); // la clé ne passe pas par l'état que le système garde de l'écran
+        cleZima.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        erreurCle = Ui.erreur(l);
+        retourZima = Ui.gras(this, "", 16, R.color.texte);
+        retourZima.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        testerZima = Ui.bouton(this, "Tester la connexion", false, v -> tester());
+        l.addView(testerZima, Ui.large(this, 12));
+        l.addView(retourZima, Ui.large(this, 8));
+    }
+
+    /** Garde l'adresse et la clé si elles sont lisibles ; deux champs vides oublient le Zima. */
+    private boolean garderZima() {
+        String saisie = adresseZima.getText().toString().trim();
+        String cle = cleZima.getText().toString().trim();
+        String adresse = saisie.isEmpty() ? "" : Zima.lireAdresse(saisie);
+        boolean cleFausse = !cle.isEmpty() && !Zima.cleValable(cle);
+        Ui.afficher(erreurAdresse, adresse == null ? "Écrivez une adresse, par exemple 192.168.1.20." : null);
+        Ui.afficher(erreurCle, cleFausse ? "Cette clé contient un espace ou un caractère inattendu. Recopiez-la." : null);
+        if (adresse == null || cleFausse) return false;
+        zima.regler(adresse, cle);
+        return true;
+    }
+
+    private void tester() {
+        retourZima.setText("");
+        if (!garderZima()) return;
+        if (!zima.regle()) {
+            if (zima.adresse().isEmpty()) Ui.afficher(erreurAdresse, "Écrivez l'adresse du Zima.");
+            if (zima.cle().isEmpty()) Ui.afficher(erreurCle, "Écrivez la clé API.");
+            return;
+        }
+        adresseZima.setText(zima.adresse());
+        testerZima.setEnabled(false);
+        testerZima.setAlpha(.5f);
+        retourZima.setTextColor(getColor(R.color.texte));
+        retourZima.setText("Test en cours…");
+        int[] produits = new int[1];
+        Zima.lancer(zima, z -> produits[0] = z.lister().size(), echec -> {
+            if (isDestroyed()) return;
+            testerZima.setEnabled(true);
+            testerZima.setAlpha(1);
+            retourZima.setTextColor(getColor(echec == null ? R.color.texte : R.color.erreur));
+            retourZima.setText(echec == null ? "Connexion réussie. Produits suivis pour leur prix : " + produits[0] + "." : echec.message());
+        });
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        garderZima();
     }
 
     @Override protected void onResume() {

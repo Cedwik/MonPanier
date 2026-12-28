@@ -7,11 +7,14 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.LayoutParams;
@@ -20,16 +23,13 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Le rayon : chaque produit attendu est une étiquette, jaune quand la promo est là. */
+/** Le rayon : chaque produit attendu est une étiquette, jaune quand la promo est là. À côté, l'onglet « Autres achats ». */
 public class MainActivity extends Activity {
     private static final long FRAICHEUR = 6 * 3600_000L;
     private static final int MAX_VISIBLES = 4;
@@ -43,6 +43,15 @@ public class MainActivity extends Activity {
     private Button verifier;
     private LinearLayout retire;
     private boolean enCours;
+    private enum Glisse { NON, POSSIBLE, FAITE }
+    private LinearLayout courses;
+    private PageAchats achats;
+    private TextView ongletCourses;
+    private TextView ongletAchats;
+    private boolean surAchats;
+    private Glisse glisse = Glisse.NON;
+    private float departX;
+    private float departY;
     private final Set<String> ouverts = new HashSet<>(); // articles dépliés en taille réduite
 
     @Override protected void onCreate(Bundle b) {
@@ -56,13 +65,24 @@ public class MainActivity extends Activity {
                 v -> startActivity(new Intent(this, ReglagesActivity.class))));
         racine.addView(entete, Ui.large(this, 12));
 
+        LinearLayout onglets = Ui.ligne(this);
+        ongletCourses = onglet("Courses", false);
+        ongletAchats = onglet("Autres achats", true);
+        onglets.addView(ongletCourses, Ui.place(this, 0, 1, 0));
+        onglets.addView(ongletAchats, Ui.place(this, 0, 1, 0));
+        racine.addView(onglets, Ui.large(this, 8));
+        courses = Ui.colonne(this);
+        achats = new PageAchats(this);
+        racine.addView(courses, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        racine.addView(achats.vue, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+
         LinearLayout ligneEtat = Ui.ligne(this);
         etat = Ui.texte(this, "", 15, R.color.second);
         etat.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ligneEtat.addView(etat, Ui.place(this, 0, 1, 0));
         verifier = Ui.bouton(this, "Vérifier", false, v -> verifier(depot.attentes()));
         ligneEtat.addView(verifier);
-        racine.addView(ligneEtat, Ui.large(this, 12));
+        courses.addView(ligneEtat, Ui.large(this, 12));
 
         liste = new ListView(this);
         liste.setDivider(null);
@@ -71,17 +91,17 @@ public class MainActivity extends Activity {
         liste.setAdapter(etiquettes);
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
         pl.topMargin = Ui.dp(this, 12);
-        racine.addView(liste, pl);
+        courses.addView(liste, pl);
 
         TextView vide = Ui.texte(this,
                 "Le rayon est vide. Notez un premier produit et son étiquette viendra se poser ici.", 17, R.color.second);
         vide.setGravity(Gravity.CENTER);
-        racine.addView(vide, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        courses.addView(vide, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         liste.setEmptyView(vide);
 
         retire = Ui.ligne(this);
         retire.setVisibility(View.GONE);
-        racine.addView(retire, Ui.large(this, 8));
+        courses.addView(retire, Ui.large(this, 8));
         LinearLayout actions = Ui.ligne(this);
         actions.addView(Ui.bouton(this, "Ajouter un produit", true,
                 v -> startActivity(new Intent(this, SaisieActivity.class))), Ui.place(this, 0, 1, 0));
@@ -89,14 +109,93 @@ public class MainActivity extends Activity {
         ps.setMarginStart(Ui.dp(this, 8));
         actions.addView(Ui.bouton(this, "Scanner", false,
                 v -> startActivity(new Intent(this, SaisieActivity.class).putExtra("scanner", true))), ps);
-        racine.addView(actions, Ui.large(this, 8));
+        courses.addView(actions, Ui.large(this, 8));
         source = Ui.mentionSource(this);
-        racine.addView(source, Ui.large(this, 0));
+        courses.addView(source, Ui.large(this, 0));
+        surAchats = b != null && b.getBoolean("surAchats");
+        marquerOnglet();
         Ui.montrer(this, racine);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putBoolean("surAchats", surAchats);
+    }
+
+    boolean surAchats() {
+        return surAchats;
+    }
+
+    private TextView onglet(String nom, boolean pourAchats) {
+        TextView t = Ui.gras(this, nom, 17, R.color.texte);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(Ui.dp(this, 48));
+        t.setOnClickListener(v -> choisirOnglet(pourAchats));
+        return t;
+    }
+
+    void choisirOnglet(boolean versAchats) {
+        if (surAchats == versAchats) return;
+        surAchats = versAchats;
+        marquerOnglet();
+        if (surAchats) achats.montrer();
+        else achats.cacher();
+    }
+
+    /** L'onglet choisi repose sur un rail plein ; l'autre, sur un filet. */
+    private void marquerOnglet() {
+        courses.setVisibility(surAchats ? View.GONE : View.VISIBLE);
+        achats.vue.setVisibility(surAchats ? View.VISIBLE : View.GONE);
+        for (TextView t : new TextView[] {ongletCourses, ongletAchats}) {
+            boolean choisi = (t == ongletAchats) == surAchats;
+            t.setSelected(choisi);
+            t.setTextColor(getColor(choisi ? R.color.texte : R.color.second));
+            GradientDrawable trait = new GradientDrawable();
+            trait.setColor(getColor(choisi ? R.color.accent : R.color.rail));
+            LayerDrawable fond = new LayerDrawable(new Drawable[] {trait});
+            fond.setLayerGravity(0, Gravity.BOTTOM);
+            fond.setLayerHeight(0, Ui.dp(this, choisi ? 4 : 1));
+            t.setBackground(new RippleDrawable(ColorStateList.valueOf(getColor(R.color.onde)), fond, new ColorDrawable(0xffffffff)));
+        }
+    }
+
+    /** Glisser à l'horizontale change d'onglet ; le geste ne touche alors plus ce qu'il y a dessous. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN -> {
+                departX = e.getX();
+                departY = e.getY();
+                glisse = Glisse.POSSIBLE;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN -> {
+                if (glisse == Glisse.POSSIBLE) glisse = Glisse.NON;
+            }
+            case MotionEvent.ACTION_MOVE -> {
+                float dx = e.getX() - departX;
+                float dy = Math.abs(e.getY() - departY);
+                if (glisse == Glisse.POSSIBLE && dy > Ui.dp(this, 16) && dy > Math.abs(dx)) glisse = Glisse.NON;
+                if (glisse == Glisse.POSSIBLE && Math.abs(dx) > Ui.dp(this, 56) && Math.abs(dx) > 2 * dy) {
+                    glisse = Glisse.FAITE;
+                    MotionEvent annule = MotionEvent.obtain(e);
+                    annule.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(annule);
+                    annule.recycle();
+                    choisirOnglet(dx < 0);
+                }
+            }
+            default -> { }
+        }
+        return glisse == Glisse.FAITE || super.dispatchTouchEvent(e);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        achats.cacher();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (surAchats) achats.montrer();
         source.setText(Ui.sources(this));
         liste.setDividerHeight(Ui.dp(this, depot.tailleReduite() ? 6 : 14));
         dessiner();
@@ -147,8 +246,7 @@ public class MainActivity extends Activity {
             if (r != null) plusAncien = Math.min(plusAncien, r.quand());
         }
         etat.setText(enCours ? "Lecture des promotions…" : plusAncien == Long.MAX_VALUE ? ""
-                : "Vérifié le " + Instant.ofEpochMilli(plusAncien).atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("d MMMM 'à' HH:mm", Ui.BELGE)));
+                : "Vérifié le " + Ui.moment(plusAncien));
         etiquettes.notifyDataSetChanged();
     }
 

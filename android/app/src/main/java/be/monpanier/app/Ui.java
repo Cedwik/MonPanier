@@ -11,6 +11,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.text.InputType;
+import android.text.method.DigitsKeyListener;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
@@ -21,9 +22,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.text.NumberFormat;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -154,6 +158,28 @@ final class Ui {
         return e;
     }
 
+    static EditText champPrix(LinearLayout champs, String libelle) {
+        EditText e = champ(champs, libelle, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        e.setKeyListener(DigitsKeyListener.getInstance("0123456789,."));
+        return e;
+    }
+
+    /** null si le champ est vide, NaN si ce n'est pas un prix. */
+    static Double lirePrix(EditText champ) {
+        String t = champ.getText().toString().trim().replace(',', '.');
+        if (t.isEmpty()) return null;
+        try {
+            double v = Double.parseDouble(t);
+            return v > 0 ? v : Double.NaN;
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    static boolean estFaux(Double prix) {
+        return prix != null && prix.isNaN();
+    }
+
     static final int TEXTE_COURT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
 
     static TextView erreur(LinearLayout colonne) {
@@ -249,6 +275,26 @@ final class Ui {
 
     static String euros(double v) {
         return NumberFormat.getCurrencyInstance(BELGE).format(v);
+    }
+
+    /** Prix dans la devise de la boutique ; sans devise connue, le nombre seul. */
+    static String montant(double v, String devise) {
+        String code = devise.equals("€") ? "EUR" : devise.toUpperCase(Locale.ROOT);
+        NumberFormat f = NumberFormat.getCurrencyInstance(BELGE);
+        try {
+            f.setCurrency(Currency.getInstance(code));
+            return f.format(v);
+        } catch (IllegalArgumentException e) {
+            NumberFormat nombre = NumberFormat.getNumberInstance(BELGE);
+            nombre.setMinimumFractionDigits(2);
+            nombre.setMaximumFractionDigits(2);
+            return devise.isEmpty() ? nombre.format(v) : nombre.format(v) + "\u00a0" + devise;
+        }
+    }
+
+    /** « 28 décembre à 20:05 » */
+    static String moment(long quand) {
+        return Instant.ofEpochMilli(quand).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMMM 'à' HH:mm", BELGE));
     }
 
     static String date(String iso) {

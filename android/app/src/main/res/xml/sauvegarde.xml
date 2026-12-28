@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 et avant : la clé API du Zima ne quitte pas le téléphone. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="zima.xml" />
+</full-backup-content>
