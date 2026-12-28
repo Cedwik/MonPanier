@@ -7,8 +7,11 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/sauvegarde_12"
+        android:fullBackupContent="@xml/sauvegarde"
         android:icon="@mipmap/icone"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/reseau"
         android:theme="@style/Theme.MonPanier">
         <!-- Le viseur est téléchargé par Google Play dès l'installation, pas au premier scan. -->
         <meta-data
@@ -21,6 +24,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".SaisieActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AjoutAchatActivity" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ReglagesActivity" android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".ControleService"

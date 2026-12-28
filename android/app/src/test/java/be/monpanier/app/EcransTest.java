@@ -72,12 +72,13 @@ public class EcransTest {
         depot.noter("c", new Depot.Resultat(t, List.of(), false));
     }
 
-    private static void textes(View v, StringBuilder s) {
-        if (v instanceof TextView t && v.getVisibility() == View.VISIBLE) s.append(t.getText()).append('\n');
+    static void textes(View v, StringBuilder s) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof TextView t) s.append(t.getText()).append('\n');
         if (v instanceof ViewGroup g) for (int i = 0; i < g.getChildCount(); i++) textes(g.getChildAt(i), s);
     }
 
-    private static <T extends TextView> T trouver(View v, Class<T> type, String texte) {
+    static <T extends TextView> T trouver(View v, Class<T> type, String texte) {
         if (type.isInstance(v) && ((TextView) v).getText().toString().equals(texte)) return type.cast(v);
         if (v instanceof ViewGroup g) {
             for (int i = 0; i < g.getChildCount(); i++) {
@@ -88,7 +89,7 @@ public class EcransTest {
         return null;
     }
 
-    private static String montrer(Activity a, String nom) throws Exception {
+    static String montrer(Activity a, String nom) throws Exception {
         View v = a.getWindow().getDecorView();
         String dossier = System.getProperty("captures");
         if (dossier != null) {

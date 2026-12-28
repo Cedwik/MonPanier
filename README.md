@@ -37,6 +37,21 @@ d'[Open Prices](https://prices.openfoodfacts.org/) (licence ODbL) : des clients 
 clairsemé, environ 70 promos en deux semaines pour toute la France fin 2026. Aucune source ouverte des folders français
 n'a été trouvée ; chaque produit porte donc des liens de recherche dans les catalogues Auchan, E.Leclerc ou tous (Bonial), sans rien en recopier.
 
+## Autres achats
+
+Dans l'application seulement, un second onglet suit le prix de produits hors nourriture (disque, NAS, RAM). Les prix viennent
+de [changedetection.io](https://github.com/dgtlmoon/changedetection.io) (API essayée avec la version 0.71.5), que chacun installe
+chez soi, par exemple sur un Zima. Il envoie aussi les alertes ; l'application lit, ajoute et retire.
+
+- L'adresse et la clé API s'écrivent dans les Réglages. Elles restent sur le téléphone : ni dans ce dépôt, ni dans le code de
+  partage de la liste, ni dans la sauvegarde Android (`res/xml/sauvegarde*.xml`).
+- Le port 5005 est ajouté si l'adresse n'en donne pas. Une adresse `https://` est acceptée, par exemple derrière Tailscale.
+- Android bloque le HTTP simple et ne sait pas l'autoriser pour le seul réseau local. Il est donc permis dans toute l'application
+  (`res/xml/reseau.xml`), sauf pour les sources publiques de prix, tenues au HTTPS. En HTTP, la clé circule en clair sur le Wi-Fi.
+- Zima injoignable : les derniers prix lus restent affichés, avec leur date.
+- Le prix souhaité est `price_change_min`. Envoyé seul, il efface les réglages par défaut et plus rien n'est signalé :
+  `follow_price_changes` et `in_stock_processing` partent toujours avec lui.
+
 ## Source des promotions belges
 
 [PrijsProfeet](https://www.prijsprofeet.be/), accès public et sans clé. Ses conditions demandent de :

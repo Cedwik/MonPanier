@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le Zima répond en HTTP simple sur le réseau de la maison, à une adresse que seul l'utilisateur connaît.
+     Android ne sait pas limiter cette permission au réseau local ; les sources publiques, elles, restent en HTTPS. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">prijsprofeet.be</domain>
+        <domain includeSubdomains="true">openfoodfacts.org</domain>
+    </domain-config>
+</network-security-config>

@@ -6,7 +6,6 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.text.method.DigitsKeyListener;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.AutoCompleteTextView;
@@ -83,9 +82,9 @@ public class SaisieActivity extends Activity {
             }
         });
         marque.setFilters(new InputFilter[] {new InputFilter.LengthFilter(60)});
-        prix = champPrix(champs, "Prix maximum, en euros (facultatif)");
+        prix = Ui.champPrix(champs, "Prix maximum, en euros (facultatif)");
         erreurPrix = Ui.erreur(champs);
-        prixNormal = champPrix(champs, "Prix normal, en euros (pour voir la différence)");
+        prixNormal = Ui.champPrix(champs, "Prix normal, en euros (pour voir la différence)");
         erreurPrixNormal = Ui.erreur(champs);
         contenance = Ui.champ(champs, "Prix normal pour quelle contenance ? (ex. 500 g)", InputType.TYPE_CLASS_TEXT);
         contenance.setFilters(new InputFilter[] {new InputFilter.LengthFilter(20)});
@@ -226,32 +225,10 @@ public class SaisieActivity extends Activity {
                 : "Produit trouvé. Vérifiez le nom, puis ajoutez-le.");
     }
 
-    private static EditText champPrix(LinearLayout champs, String libelle) {
-        EditText e = Ui.champ(champs, libelle, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        e.setKeyListener(DigitsKeyListener.getInstance("0123456789,."));
-        return e;
-    }
-
-    /** null si le champ est vide, NaN si ce n'est pas un prix. */
-    private static Double lirePrix(EditText champ) {
-        String t = champ.getText().toString().trim().replace(',', '.');
-        if (t.isEmpty()) return null;
-        try {
-            double v = Double.parseDouble(t);
-            return v > 0 ? v : Double.NaN;
-        } catch (NumberFormatException e) {
-            return Double.NaN;
-        }
-    }
-
-    private static boolean estFaux(Double prix) {
-        return prix != null && prix.isNaN();
-    }
-
     private void valider() {
         String nom = produit.getText().toString().trim();
-        Double max = lirePrix(prix);
-        Double normal = lirePrix(prixNormal);
+        Double max = Ui.lirePrix(prix);
+        Double normal = Ui.lirePrix(prixNormal);
         String taille = contenance.getText().toString().trim();
         List<String> cochees = new ArrayList<>();
         for (CheckBox c : enseignes) if (c.isChecked()) cochees.add(c.getText().toString());
@@ -266,11 +243,11 @@ public class SaisieActivity extends Activity {
                 : doublon ? "Ce produit est déjà dans votre liste." : null;
         Ui.afficher(erreurProduit, probleme);
         String prixFaux = "Écrivez un prix, par exemple 1,50.";
-        Ui.afficher(erreurPrix, estFaux(max) ? prixFaux : null);
-        Ui.afficher(erreurPrixNormal, estFaux(normal) ? prixFaux : null);
+        Ui.afficher(erreurPrix, Ui.estFaux(max) ? prixFaux : null);
+        Ui.afficher(erreurPrixNormal, Ui.estFaux(normal) ? prixFaux : null);
         boolean tailleFausse = !taille.isEmpty() && Coeur.contenance(taille) == null;
         Ui.afficher(erreurContenance, tailleFausse ? "Écrivez une contenance, par exemple 500 g ou 1 l." : null);
-        EditText aCorriger = probleme != null ? produit : estFaux(max) ? prix : estFaux(normal) ? prixNormal
+        EditText aCorriger = probleme != null ? produit : Ui.estFaux(max) ? prix : Ui.estFaux(normal) ? prixNormal
                 : tailleFausse ? contenance : null;
         if (aCorriger != null) {
             aCorriger.requestFocus();
